@@ -1,4 +1,4 @@
-эpackage com.calendar.app
+package com.calendar.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -67,21 +67,30 @@ fun CalendarApp() {
     var showEditor by remember { mutableStateOf(false) }
     var editorDate by remember { mutableStateOf(LocalDate.now()) }
 
+    // События находятся в общем состоянии приложения.
+    var events by remember { mutableStateOf(listOf<CalendarEvent>()) }
+
     val themeMode = when (settings.theme) {
         "LIGHT" -> CalendarThemeMode.LIGHT
         "DARK" -> CalendarThemeMode.DARK
         "AMOLED" -> CalendarThemeMode.AMOLED
+        "NOTHING" -> CalendarThemeMode.NOTHING
         else -> CalendarThemeMode.SYSTEM
     }
 
     CalendarTheme(
         mode = themeMode,
-        seedColor = Color(settings.accentColor),
+        seedColor = if (settings.theme == "NOTHING") {
+            Color(0xFFFF3B30)
+        } else {
+            Color(settings.accentColor)
+        },
         useDynamicColor = settings.theme == "SYSTEM"
     ) {
         when {
             showSettings -> {
                 SettingsScreen(
+                    settings = settings,
                     repository = repository,
                     onBack = { showSettings = false }
                 )
@@ -92,8 +101,12 @@ fun CalendarApp() {
                     initialDate = editorDate,
                     onBack = { showEditor = false },
                     onSave = { title, date ->
-                        // Событие будет передано календарю через callback ниже
-                        pendingEventCallback?.invoke(title, date)
+                        events = events + CalendarEvent(
+                            id = (events.maxOfOrNull { it.id } ?: 0) + 1,
+                            title = title,
+                            date = date,
+                            time = "12:00"
+                        )
                         showEditor = false
                     }
                 )
@@ -101,6 +114,10 @@ fun CalendarApp() {
 
             else -> {
                 CalendarMainScreen(
+                    events = events,
+                    onDeleteEvent = { id ->
+                        events = events.filterNot { it.id == id }
+                    },
                     onOpenSettings = { showSettings = true },
                     onAddEvent = { date ->
                         editorDate = date
@@ -112,11 +129,11 @@ fun CalendarApp() {
     }
 }
 
-private var pendingEventCallback: ((String, LocalDate) -> Unit)? = null
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarMainScreen(
+    events: List<CalendarEvent>,
+    onDeleteEvent: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onAddEvent: (LocalDate) -> Unit
 ) {
@@ -124,29 +141,16 @@ fun CalendarMainScreen(
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(today) }
-    var events by remember { mutableStateOf(listOf<CalendarEvent>()) }
-
-    SideEffect {
-        pendingEventCallback = { title, date ->
-            events = events + CalendarEvent(
-                id = (events.maxOfOrNull { it.id } ?: 0) + 1,
-                title = title,
-                date = date,
-                time = "12:00"
-            )
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { pendingEventCallback = null }
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("Мой календарь", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Мой календарь",
+                            fontWeight = FontWeight.Bold
+                        )
                         Text(
                             "Планируй своё время",
                             fontSize = 12.sp,
@@ -161,6 +165,7 @@ fun CalendarMainScreen(
                     }) {
                         Icon(Icons.Default.Today, "Сегодня")
                     }
+
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, "Настройки")
                     }
@@ -169,7 +174,9 @@ fun CalendarMainScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { onAddEvent(selectedDate) }
+                onClick = { onAddEvent(selectedDate) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Default.Add, "Добавить событие")
             }
@@ -203,6 +210,7 @@ fun CalendarMainScreen(
                     }) {
                         Icon(Icons.Default.ArrowBack, "Предыдущий месяц")
                     }
+
                     IconButton(onClick = {
                         month = month.plusMonths(1)
                     }) {
@@ -269,12 +277,16 @@ fun CalendarMainScreen(
                                             "$day",
                                             color = if (
                                                 selectedDate == month.atDay(day)
-                                            ) MaterialTheme.colorScheme.onPrimary
-                                            else MaterialTheme.colorScheme.onSurface,
+                                            ) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
                                             fontWeight = if (
                                                 today == month.atDay(day)
                                             ) FontWeight.Bold else FontWeight.Normal
                                         )
+
                                         if (events.any {
                                             it.date == month.atDay(day)
                                         }) {
@@ -310,7 +322,9 @@ fun CalendarMainScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            val selectedEvents = events.filter { it.date == selectedDate }
+            val selectedEvents = events.filter {
+                it.date == selectedDate
+            }
 
             if (selectedEvents.isEmpty()) {
                 Box(
@@ -319,14 +333,18 @@ fun CalendarMainScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Icon(
                             Icons.Default.CalendarMonth,
                             null,
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
                         Spacer(Modifier.height(8.dp))
+
                         Text(
                             "На этот день событий нет",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -353,17 +371,19 @@ fun CalendarMainScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
+
                                     Text(
                                         event.title,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
-                                IconButton(onClick = {
-                                    events = events.filterNot {
-                                        it.id == event.id
+
+                                IconButton(
+                                    onClick = {
+                                        onDeleteEvent(event.id)
                                     }
-                                }) {
+                                ) {
                                     Icon(Icons.Default.Delete, "Удалить")
                                 }
                             }
