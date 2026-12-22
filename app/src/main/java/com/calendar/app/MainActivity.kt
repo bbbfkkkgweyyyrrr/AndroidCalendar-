@@ -1,4 +1,4 @@
-package com.calendar.app
+эpackage com.calendar.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import com.calendar.app.data.CalendarSettings
 import com.calendar.app.data.SettingsRepository
+import com.calendar.app.ui.calendar.EventEditorScreen
 import com.calendar.app.ui.settings.SettingsScreen
 import com.calendar.app.ui.theme.CalendarTheme
 import com.calendar.app.ui.theme.CalendarThemeMode
@@ -53,7 +54,6 @@ data class CalendarEvent(
     val time: String
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarApp() {
     val context = LocalContext.current
@@ -64,6 +64,8 @@ fun CalendarApp() {
     )
 
     var showSettings by remember { mutableStateOf(false) }
+    var showEditor by remember { mutableStateOf(false) }
+    var editorDate by remember { mutableStateOf(LocalDate.now()) }
 
     val themeMode = when (settings.theme) {
         "LIGHT" -> CalendarThemeMode.LIGHT
@@ -77,42 +79,74 @@ fun CalendarApp() {
         seedColor = Color(settings.accentColor),
         useDynamicColor = settings.theme == "SYSTEM"
     ) {
-        if (showSettings) {
-            SettingsScreen(
-                repository = repository,
-                onBack = { showSettings = false }
-            )
-        } else {
-            CalendarMainScreen(
-                onOpenSettings = { showSettings = true }
-            )
+        when {
+            showSettings -> {
+                SettingsScreen(
+                    repository = repository,
+                    onBack = { showSettings = false }
+                )
+            }
+
+            showEditor -> {
+                EventEditorScreen(
+                    initialDate = editorDate,
+                    onBack = { showEditor = false },
+                    onSave = { title, date ->
+                        // Событие будет передано календарю через callback ниже
+                        pendingEventCallback?.invoke(title, date)
+                        showEditor = false
+                    }
+                )
+            }
+
+            else -> {
+                CalendarMainScreen(
+                    onOpenSettings = { showSettings = true },
+                    onAddEvent = { date ->
+                        editorDate = date
+                        showEditor = true
+                    }
+                )
+            }
         }
     }
 }
 
+private var pendingEventCallback: ((String, LocalDate) -> Unit)? = null
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarMainScreen(
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onAddEvent: (LocalDate) -> Unit
 ) {
     val today = LocalDate.now()
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(today) }
     var events by remember { mutableStateOf(listOf<CalendarEvent>()) }
-    var showDialog by remember { mutableStateOf(false) }
-    var eventTitle by remember { mutableStateOf("") }
-    var eventTime by remember { mutableStateOf("12:00") }
+
+    SideEffect {
+        pendingEventCallback = { title, date ->
+            events = events + CalendarEvent(
+                id = (events.maxOfOrNull { it.id } ?: 0) + 1,
+                title = title,
+                date = date,
+                time = "12:00"
+            )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { pendingEventCallback = null }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            "Мой календарь",
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Мой календарь", fontWeight = FontWeight.Bold)
                         Text(
                             "Планируй своё время",
                             fontSize = 12.sp,
@@ -127,7 +161,6 @@ fun CalendarMainScreen(
                     }) {
                         Icon(Icons.Default.Today, "Сегодня")
                     }
-
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, "Настройки")
                     }
@@ -135,11 +168,9 @@ fun CalendarMainScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = {
-                eventTitle = ""
-                eventTime = "12:00"
-                showDialog = true
-            }) {
+            FloatingActionButton(
+                onClick = { onAddEvent(selectedDate) }
+            ) {
                 Icon(Icons.Default.Add, "Добавить событие")
             }
         }
@@ -172,7 +203,6 @@ fun CalendarMainScreen(
                     }) {
                         Icon(Icons.Default.ArrowBack, "Предыдущий месяц")
                     }
-
                     IconButton(onClick = {
                         month = month.plusMonths(1)
                     }) {
@@ -202,14 +232,12 @@ fun CalendarMainScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            val firstDay = month.atDay(1)
-            val offset = firstDay.dayOfWeek.value - 1
-            val days = (1..month.lengthOfMonth()).toList()
-            val cells = List(offset) { 0 } + days
-            val rows = cells.chunked(7)
+            val offset = month.atDay(1).dayOfWeek.value - 1
+            val cells = List(offset) { 0 } +
+                (1..month.lengthOfMonth()).toList()
 
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                rows.forEach { week ->
+                cells.chunked(7).forEach { week ->
                     Row(Modifier.fillMaxWidth()) {
                         (week + List(7 - week.size) { 0 }).forEach { day ->
                             Box(
@@ -239,17 +267,14 @@ fun CalendarMainScreen(
                                     ) {
                                         Text(
                                             "$day",
-                                            color = when {
-                                                selectedDate == month.atDay(day) ->
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                else ->
-                                                    MaterialTheme.colorScheme.onSurface
-                                            },
+                                            color = if (
+                                                selectedDate == month.atDay(day)
+                                            ) MaterialTheme.colorScheme.onPrimary
+                                            else MaterialTheme.colorScheme.onSurface,
                                             fontWeight = if (
                                                 today == month.atDay(day)
                                             ) FontWeight.Bold else FontWeight.Normal
                                         )
-
                                         if (events.any {
                                             it.date == month.atDay(day)
                                         }) {
@@ -285,9 +310,7 @@ fun CalendarMainScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            val selectedEvents = events.filter {
-                it.date == selectedDate
-            }
+            val selectedEvents = events.filter { it.date == selectedDate }
 
             if (selectedEvents.isEmpty()) {
                 Box(
@@ -303,9 +326,7 @@ fun CalendarMainScreen(
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-
                         Spacer(Modifier.height(8.dp))
-
                         Text(
                             "На этот день событий нет",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -332,14 +353,12 @@ fun CalendarMainScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
-
                                     Text(
                                         event.title,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
-
                                 IconButton(onClick = {
                                     events = events.filterNot {
                                         it.id == event.id
@@ -353,51 +372,5 @@ fun CalendarMainScreen(
                 }
             }
         }
-    }
-
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("Новое событие") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = eventTitle,
-                        onValueChange = { eventTitle = it },
-                        label = { Text("Название") },
-                        singleLine = true
-                    )
-
-                    OutlinedTextField(
-                        value = eventTime,
-                        onValueChange = { eventTime = it },
-                        label = { Text("Время") },
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (eventTitle.isNotBlank()) {
-                        events = events + CalendarEvent(
-                            id = (events.maxOfOrNull { it.id } ?: 0) + 1,
-                            title = eventTitle,
-                            date = selectedDate,
-                            time = eventTime
-                        )
-                        showDialog = false
-                    }
-                }) {
-                    Text("Сохранить")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showDialog = false
-                }) {
-                    Text("Отмена")
-                }
-            }
-        )
     }
 } 
