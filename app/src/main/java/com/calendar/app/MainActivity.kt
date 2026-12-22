@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.isSystemInDarkTheme 
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,7 +15,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
@@ -27,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.calendar.app.ui.theme.CalendarTheme
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -58,19 +57,17 @@ fun CalendarApp() {
     var showDialog by remember { mutableStateOf(false) }
     var eventTitle by remember { mutableStateOf("") }
     var eventTime by remember { mutableStateOf("12:00") }
-    val dark = MaterialTheme.colorScheme
 
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme())
-            darkColorScheme()
-        else lightColorScheme()
-    ) {
+    CalendarTheme {
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Мой календарь", fontWeight = FontWeight.Bold)
+                            Text(
+                                "Мой календарь",
+                                fontWeight = FontWeight.Bold
+                            )
                             Text(
                                 "Планируй своё время",
                                 fontSize = 12.sp,
@@ -158,7 +155,6 @@ fun CalendarApp() {
                 val firstDay = month.atDay(1)
                 val offset = firstDay.dayOfWeek.value - 1
                 val days = (1..month.lengthOfMonth()).toList()
-
                 val cells = List(offset) { 0 } + days
                 val rows = cells.chunked(7)
 
