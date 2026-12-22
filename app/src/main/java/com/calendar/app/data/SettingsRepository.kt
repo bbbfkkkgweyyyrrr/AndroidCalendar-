@@ -1,0 +1,117 @@
+package com.calendar.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsDataStore by preferencesDataStore(
+    name = "calendar_settings"
+)
+
+data class CalendarSettings(
+    val theme: String = "SYSTEM",
+    val accentColor: Int = 0xFF6750A4.toInt(),
+    val transparency: Float = 1f,
+    val cardRadius: Int = 24,
+    val cardSize: String = "NORMAL",
+    val navigationStyle: String = "PILL",
+    val gridStyle: String = "MODERN",
+    val density: String = "NORMAL",
+    val animationStyle: String = "SPRING",
+    val animationSpeed: Float = 1f,
+    val fabSize: String = "NORMAL",
+    val timeFormat: String = "24H",
+    val firstDayOfWeek: String = "MONDAY",
+    val showWeekends: Boolean = true
+)
+
+class SettingsRepository(private val context: Context) {
+
+    private object Keys {
+        val theme = stringPreferencesKey("theme")
+        val accentColor = intPreferencesKey("accent_color")
+        val transparency = floatPreferencesKey("transparency")
+        val cardRadius = intPreferencesKey("card_radius")
+        val cardSize = stringPreferencesKey("card_size")
+        val navigationStyle = stringPreferencesKey("navigation_style")
+        val gridStyle = stringPreferencesKey("grid_style")
+        val density = stringPreferencesKey("density")
+        val animationStyle = stringPreferencesKey("animation_style")
+        val animationSpeed = floatPreferencesKey("animation_speed")
+        val fabSize = stringPreferencesKey("fab_size")
+        val timeFormat = stringPreferencesKey("time_format")
+        val firstDayOfWeek = stringPreferencesKey("first_day_of_week")
+        val showWeekends = androidx.datastore.preferences.core.booleanPreferencesKey(
+            "show_weekends"
+        )
+    }
+
+    val settings: Flow<CalendarSettings> =
+        context.settingsDataStore.data.map { preferences ->
+            CalendarSettings(
+                theme = preferences[Keys.theme] ?: "SYSTEM",
+                accentColor = preferences[Keys.accentColor]
+                    ?: 0xFF6750A4.toInt(),
+                transparency = preferences[Keys.transparency] ?: 1f,
+                cardRadius = preferences[Keys.cardRadius] ?: 24,
+                cardSize = preferences[Keys.cardSize] ?: "NORMAL",
+                navigationStyle = preferences[Keys.navigationStyle] ?: "PILL",
+                gridStyle = preferences[Keys.gridStyle] ?: "MODERN",
+                density = preferences[Keys.density] ?: "NORMAL",
+                animationStyle = preferences[Keys.animationStyle] ?: "SPRING",
+                animationSpeed = preferences[Keys.animationSpeed] ?: 1f,
+                fabSize = preferences[Keys.fabSize] ?: "NORMAL",
+                timeFormat = preferences[Keys.timeFormat] ?: "24H",
+                firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
+                showWeekends = preferences[Keys.showWeekends] ?: true
+            )
+        }
+
+    suspend fun update(transform: (CalendarSettings) -> CalendarSettings) {
+        context.settingsDataStore.edit { preferences ->
+            val current = CalendarSettings(
+                theme = preferences[Keys.theme] ?: "SYSTEM",
+                accentColor = preferences[Keys.accentColor]
+                    ?: 0xFF6750A4.toInt(),
+                transparency = preferences[Keys.transparency] ?: 1f,
+                cardRadius = preferences[Keys.cardRadius] ?: 24,
+                cardSize = preferences[Keys.cardSize] ?: "NORMAL",
+                navigationStyle = preferences[Keys.navigationStyle] ?: "PILL",
+                gridStyle = preferences[Keys.gridStyle] ?: "MODERN",
+                density = preferences[Keys.density] ?: "NORMAL",
+                animationStyle = preferences[Keys.animationStyle] ?: "SPRING",
+                animationSpeed = preferences[Keys.animationSpeed] ?: 1f,
+                fabSize = preferences[Keys.fabSize] ?: "NORMAL",
+                timeFormat = preferences[Keys.timeFormat] ?: "24H",
+                firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
+                showWeekends = preferences[Keys.showWeekends] ?: true
+            )
+
+            val updated = transform(current)
+
+            preferences[Keys.theme] = updated.theme
+            preferences[Keys.accentColor] = updated.accentColor
+            preferences[Keys.transparency] = updated.transparency.coerceIn(0f, 1f)
+            preferences[Keys.cardRadius] = updated.cardRadius.coerceIn(0, 40)
+            preferences[Keys.cardSize] = updated.cardSize
+            preferences[Keys.navigationStyle] = updated.navigationStyle
+            preferences[Keys.gridStyle] = updated.gridStyle
+            preferences[Keys.density] = updated.density
+            preferences[Keys.animationStyle] = updated.animationStyle
+            preferences[Keys.animationSpeed] = updated.animationSpeed.coerceIn(0.5f, 2f)
+            preferences[Keys.fabSize] = updated.fabSize
+            preferences[Keys.timeFormat] = updated.timeFormat
+            preferences[Keys.firstDayOfWeek] = updated.firstDayOfWeek
+            preferences[Keys.showWeekends] = updated.showWeekends
+        }
+    }
+
+    suspend fun reset() {
+        context.settingsDataStore.edit { it.clear() }
+    }
+} 
