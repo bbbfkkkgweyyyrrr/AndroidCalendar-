@@ -5,14 +5,18 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 
 enum class CalendarThemeMode {
-    SYSTEM, LIGHT, DARK, AMOLED
+    SYSTEM,
+    LIGHT,
+    DARK,
+    AMOLED,
+    NOTHING
 }
 
 @Composable
@@ -29,11 +33,30 @@ fun CalendarTheme(
         CalendarThemeMode.SYSTEM -> systemDark
         CalendarThemeMode.LIGHT -> false
         CalendarThemeMode.DARK,
-        CalendarThemeMode.AMOLED -> true
+        CalendarThemeMode.AMOLED,
+        CalendarThemeMode.NOTHING -> true
     }
 
+    val nothingColors = darkColorScheme(
+        primary = Color(0xFFFF3B30),
+        onPrimary = Color.White,
+        secondary = Color(0xFFBDBDBD),
+        onSecondary = Color.Black,
+        tertiary = Color(0xFFFF6258),
+        background = Color(0xFF080808),
+        onBackground = Color.White,
+        surface = Color(0xFF111111),
+        onSurface = Color.White,
+        surfaceVariant = Color(0xFF242424),
+        onSurfaceVariant = Color(0xFFE0E0E0),
+        outline = Color(0xFF555555)
+    )
+
     val colors = when {
-        useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        mode == CalendarThemeMode.NOTHING -> nothingColors
+
+        useDynamicColor &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             mode == CalendarThemeMode.SYSTEM -> {
             if (dark) dynamicDarkColorScheme(context)
             else dynamicLightColorScheme(context)
