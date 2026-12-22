@@ -87,6 +87,7 @@ fun SettingsScreen(
                 "LIGHT" to "Светлая",
                 "DARK" to "Тёмная",
                 "AMOLED" to "AMOLED"
+                "NOTHING" to "Nothing OS" 
             ),
             onSelect = { value ->
                 update { it.copy(theme = value) }
