@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,7 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import com.calendar.app.data.CalendarSettings
+import com.calendar.app.data.SettingsRepository
+import com.calendar.app.ui.settings.SettingsScreen
 import com.calendar.app.ui.theme.CalendarTheme
+import com.calendar.app.ui.theme.CalendarThemeMode
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -50,7 +56,47 @@ data class CalendarEvent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarApp() {
+    val context = LocalContext.current
+    val repository = remember { SettingsRepository(context) }
+
+    val settings by repository.settings.collectAsState(
+        initial = CalendarSettings()
+    )
+
+    var showSettings by remember { mutableStateOf(false) }
+
+    val themeMode = when (settings.theme) {
+        "LIGHT" -> CalendarThemeMode.LIGHT
+        "DARK" -> CalendarThemeMode.DARK
+        "AMOLED" -> CalendarThemeMode.AMOLED
+        else -> CalendarThemeMode.SYSTEM
+    }
+
+    CalendarTheme(
+        mode = themeMode,
+        seedColor = Color(settings.accentColor),
+        useDynamicColor = settings.theme == "SYSTEM"
+    ) {
+        if (showSettings) {
+            SettingsScreen(
+                repository = repository,
+                onBack = { showSettings = false }
+            )
+        } else {
+            CalendarMainScreen(
+                onOpenSettings = { showSettings = true }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarMainScreen(
+    onOpenSettings: () -> Unit
+) {
     val today = LocalDate.now()
+
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(today) }
     var events by remember { mutableStateOf(listOf<CalendarEvent>()) }
@@ -58,291 +104,300 @@ fun CalendarApp() {
     var eventTitle by remember { mutableStateOf("") }
     var eventTime by remember { mutableStateOf("12:00") }
 
-    CalendarTheme {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                "Мой календарь",
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "Планируй своё время",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            month = YearMonth.now()
-                            selectedDate = today
-                        }) {
-                            Icon(Icons.Default.Today, "Сегодня")
-                        }
-                    }
-                )
-            },
-            floatingActionButton = {
-                FloatingActionButton(onClick = {
-                    eventTitle = ""
-                    eventTime = "12:00"
-                    showDialog = true
-                }) {
-                    Icon(Icons.Default.Add, "Добавить событие")
-                }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 18.dp)
-            ) {
-                Spacer(Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        month.month.getDisplayName(
-                            TextStyle.FULL_STANDALONE,
-                            Locale("ru")
-                        ).replaceFirstChar { it.uppercase() } + " ${month.year}",
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Row {
-                        IconButton(onClick = {
-                            month = month.minusMonths(1)
-                        }) {
-                            Icon(Icons.Default.ArrowBack, "Предыдущий месяц")
-                        }
-                        IconButton(onClick = {
-                            month = month.plusMonths(1)
-                        }) {
-                            Icon(Icons.Default.ArrowForward, "Следующий месяц")
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-
-                Row(Modifier.fillMaxWidth()) {
-                    weekdays.forEach { day ->
-                        Box(
-                            Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                day,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                val firstDay = month.atDay(1)
-                val offset = firstDay.dayOfWeek.value - 1
-                val days = (1..month.lengthOfMonth()).toList()
-                val cells = List(offset) { 0 } + days
-                val rows = cells.chunked(7)
-
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    rows.forEach { week ->
-                        Row(Modifier.fillMaxWidth()) {
-                            (week + List(7 - week.size) { 0 }).forEach { day ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(1f)
-                                        .padding(2.dp)
-                                        .background(
-                                            when {
-                                                day == 0 -> Color.Transparent
-                                                selectedDate == month.atDay(day) ->
-                                                    MaterialTheme.colorScheme.primary
-                                                today == month.atDay(day) ->
-                                                    MaterialTheme.colorScheme.primaryContainer
-                                                else -> Color.Transparent
-                                            },
-                                            CircleShape
-                                        )
-                                        .clickable(enabled = day != 0) {
-                                            selectedDate = month.atDay(day)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (day != 0) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
-                                            Text(
-                                                "$day",
-                                                color = when {
-                                                    selectedDate == month.atDay(day) ->
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    else ->
-                                                        MaterialTheme.colorScheme.onSurface
-                                                },
-                                                fontWeight = if (
-                                                    today == month.atDay(day)
-                                                ) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                            if (events.any {
-                                                it.date == month.atDay(day)
-                                            }) {
-                                                Box(
-                                                    Modifier
-                                                        .size(4.dp)
-                                                        .background(
-                                                            MaterialTheme.colorScheme.tertiary,
-                                                            CircleShape
-                                                        )
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(22.dp))
-
-                Text(
-                    selectedDate.format(
-                        java.time.format.DateTimeFormatter.ofPattern(
-                            "d MMMM, EEEE",
-                            Locale("ru")
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            "Мой календарь",
+                            fontWeight = FontWeight.Bold
                         )
-                    ).replaceFirstChar { it.uppercase() },
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                val selectedEvents = events.filter {
-                    it.date == selectedDate
-                }
-
-                if (selectedEvents.isEmpty()) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Default.CalendarMonth,
-                                null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "На этот день событий нет",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        items(selectedEvents, key = { it.id }) { event ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            event.time,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            event.title,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                    IconButton(onClick = {
-                                        events = events.filterNot {
-                                            it.id == event.id
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.Delete, "Удалить")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (showDialog) {
-            AlertDialog(
-                onDismissRequest = { showDialog = false },
-                title = { Text("Новое событие") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = eventTitle,
-                            onValueChange = { eventTitle = it },
-                            label = { Text("Название") },
-                            singleLine = true
-                        )
-                        OutlinedTextField(
-                            value = eventTime,
-                            onValueChange = { eventTime = it },
-                            label = { Text("Время") },
-                            singleLine = true
+                        Text(
+                            "Планируй своё время",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        if (eventTitle.isNotBlank()) {
-                            events = events + CalendarEvent(
-                                id = (events.maxOfOrNull { it.id } ?: 0) + 1,
-                                title = eventTitle,
-                                date = selectedDate,
-                                time = eventTime
-                            )
-                            showDialog = false
-                        }
+                actions = {
+                    IconButton(onClick = {
+                        month = YearMonth.now()
+                        selectedDate = today
                     }) {
-                        Text("Сохранить")
+                        Icon(Icons.Default.Today, "Сегодня")
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        showDialog = false
-                    }) {
-                        Text("Отмена")
+
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, "Настройки")
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = {
+                eventTitle = ""
+                eventTime = "12:00"
+                showDialog = true
+            }) {
+                Icon(Icons.Default.Add, "Добавить событие")
+            }
         }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 18.dp)
+        ) {
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    month.month.getDisplayName(
+                        TextStyle.FULL_STANDALONE,
+                        Locale("ru")
+                    ).replaceFirstChar { it.uppercase() } + " ${month.year}",
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row {
+                    IconButton(onClick = {
+                        month = month.minusMonths(1)
+                    }) {
+                        Icon(Icons.Default.ArrowBack, "Предыдущий месяц")
+                    }
+
+                    IconButton(onClick = {
+                        month = month.plusMonths(1)
+                    }) {
+                        Icon(Icons.Default.ArrowForward, "Следующий месяц")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+            Row(Modifier.fillMaxWidth()) {
+                weekdays.forEach { day ->
+                    Box(
+                        Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            day,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            val firstDay = month.atDay(1)
+            val offset = firstDay.dayOfWeek.value - 1
+            val days = (1..month.lengthOfMonth()).toList()
+            val cells = List(offset) { 0 } + days
+            val rows = cells.chunked(7)
+
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                rows.forEach { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        (week + List(7 - week.size) { 0 }).forEach { day ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .padding(2.dp)
+                                    .background(
+                                        when {
+                                            day == 0 -> Color.Transparent
+                                            selectedDate == month.atDay(day) ->
+                                                MaterialTheme.colorScheme.primary
+                                            today == month.atDay(day) ->
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            else -> Color.Transparent
+                                        },
+                                        CircleShape
+                                    )
+                                    .clickable(enabled = day != 0) {
+                                        selectedDate = month.atDay(day)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (day != 0) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            "$day",
+                                            color = when {
+                                                selectedDate == month.atDay(day) ->
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                else ->
+                                                    MaterialTheme.colorScheme.onSurface
+                                            },
+                                            fontWeight = if (
+                                                today == month.atDay(day)
+                                            ) FontWeight.Bold else FontWeight.Normal
+                                        )
+
+                                        if (events.any {
+                                            it.date == month.atDay(day)
+                                        }) {
+                                            Box(
+                                                Modifier
+                                                    .size(4.dp)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.tertiary,
+                                                        CircleShape
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+
+            Text(
+                selectedDate.format(
+                    java.time.format.DateTimeFormatter.ofPattern(
+                        "d MMMM, EEEE",
+                        Locale("ru")
+                    )
+                ).replaceFirstChar { it.uppercase() },
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            val selectedEvents = events.filter {
+                it.date == selectedDate
+            }
+
+            if (selectedEvents.isEmpty()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            null,
+                            modifier = Modifier.size(48.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            "На этот день событий нет",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(selectedEvents, key = { it.id }) { event ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        event.time,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Text(
+                                        event.title,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+
+                                IconButton(onClick = {
+                                    events = events.filterNot {
+                                        it.id == event.id
+                                    }
+                                }) {
+                                    Icon(Icons.Default.Delete, "Удалить")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("Новое событие") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = eventTitle,
+                        onValueChange = { eventTitle = it },
+                        label = { Text("Название") },
+                        singleLine = true
+                    )
+
+                    OutlinedTextField(
+                        value = eventTime,
+                        onValueChange = { eventTime = it },
+                        label = { Text("Время") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (eventTitle.isNotBlank()) {
+                        events = events + CalendarEvent(
+                            id = (events.maxOfOrNull { it.id } ?: 0) + 1,
+                            title = eventTitle,
+                            date = selectedDate,
+                            time = eventTime
+                        )
+                        showDialog = false
+                    }
+                }) {
+                    Text("Сохранить")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDialog = false
+                }) {
+                    Text("Отмена")
+                }
+            }
+        )
     }
 } 
