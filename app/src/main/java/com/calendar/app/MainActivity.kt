@@ -9,6 +9,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -89,6 +92,17 @@ fun CalendarApp() {
     ) {
         ProvideAppStrings(AppLanguage.fromName(settings.language)) {
             val strings = LocalAppStrings.current
+            val settingsScope = rememberCoroutineScope()
+            val horizontalPadding = when (settings.density) {
+                "COMPACT" -> 10.dp
+                "COMFORTABLE" -> 22.dp
+                else -> 16.dp
+            }
+            val itemSpacing = when (settings.density) {
+                "COMPACT" -> 4.dp
+                "COMFORTABLE" -> 12.dp
+                else -> 8.dp
+            }
             var showSettings by remember { mutableStateOf(false) }
             var selectedTab by remember { mutableIntStateOf(0) }
             val taskPreferences = remember(context) { context.getSharedPreferences("calendar_tasks", android.content.Context.MODE_PRIVATE) }
@@ -110,15 +124,16 @@ fun CalendarApp() {
             var month by remember { mutableStateOf(YearMonth.now()) }
             var selectedDate by remember { mutableStateOf(LocalDate.now()) }
             var viewMode by remember(settings.defaultView) { mutableStateOf(when (settings.defaultView) { "WEEK" -> CalendarViewMode.WEEK; "DAY" -> CalendarViewMode.DAY; "AGENDA" -> CalendarViewMode.AGENDA; else -> CalendarViewMode.MONTH }) }
-            var sortByTitle by remember { mutableStateOf(false) }
-            var quickFilter by remember { mutableStateOf("ALL") }
+             var quickFilter by remember { mutableStateOf("ALL") }
 
             val locale = AppLanguage.fromName(settings.language).toLocale()
             val duration = (300 / settings.animationSpeed).toInt().coerceIn(80, 900)
-            val transition = if (settings.animationStyle == "NONE") {
-                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-            } else {
-                fadeIn(tween(duration)) togetherWith fadeOut(tween(duration))
+            val transition = when (settings.animationStyle) {
+                "NONE" -> fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                "SPRING" -> (slideInHorizontally(initialOffsetX = { it / 10 }, animationSpec = spring(stiffness = (400f / settings.animationSpeed).coerceIn(100f, 900f))) + fadeIn(tween(duration / 2))) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { -it / 10 }, animationSpec = spring(stiffness = (400f / settings.animationSpeed).coerceIn(100f, 900f))) + fadeOut(tween(duration / 2)))
+                else -> (slideInHorizontally(initialOffsetX = { it / 14 }, animationSpec = tween(duration)) + fadeIn(tween(duration))) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { -it / 14 }, animationSpec = tween(duration)) + fadeOut(tween(duration)))
             }
 
             AnimatedContent(
@@ -138,7 +153,7 @@ fun CalendarApp() {
                             TopAppBar(
                                 title = {
                                     Column {
-                                        Text(listOf("Календарь", "Задачи", "Статистика")[selectedTab], fontWeight = FontWeight.Bold)
+                                        Text(listOf("Календарь", "Задачи", "Статистика")[selectedTab.coerceIn(0, 2)], fontWeight = FontWeight.Bold)
                                         Text("Планируй своё время", style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
@@ -162,30 +177,37 @@ fun CalendarApp() {
                             )
                         },
                         bottomBar = {
-                            NavigationBar {
-                                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Календарь") })
-                                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = { Text("Задачи") })
-                                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("Статистика") })
-                                NavigationBarItem(selected = false, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Настройки") })
+                            val navMinimal = settings.navigationStyle == "MINIMAL"
+                            NavigationBar(
+                                containerColor = if (settings.navigationStyle == "BAR") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
+                                tonalElevation = if (settings.navigationStyle == "BAR") 3.dp else 0.dp
+                            ) {
+                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text("Календарь") }))
+                                NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text("Задачи") }))
+                                NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text("Статистика") }))
+                                NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text("Настройки") }))
                             }
                         },
                         floatingActionButton = {
-                            if (selectedTab == 0) ExtendedFloatingActionButton(
-                                onClick = {
+                            if (selectedTab == 0 && !showSettings) {
+                                val openEditor = {
                                     editingEventId = null
                                     title = ""
                                     time = settings.defaultEventTime
                                     description = ""
                                     category = settings.defaultCategory
                                     showAddDialog = true
-                                },
-                                icon = { Icon(Icons.Default.Add, null) },
-                                text = { Text(strings.newEvent) }
-                            )
+                                }
+                                when (settings.fabSize) {
+                                    "SMALL" -> FloatingActionButton(onClick = openEditor) { Icon(Icons.Default.Add, strings.newEvent) }
+                                    "LARGE" -> ExtendedFloatingActionButton(onClick = openEditor, icon = { Icon(Icons.Default.Add, null, modifier = Modifier.size(28.dp)) }, text = { Text(strings.newEvent, style = MaterialTheme.typography.titleMedium) }, modifier = Modifier.height(64.dp))
+                                    else -> ExtendedFloatingActionButton(onClick = openEditor, icon = { Icon(Icons.Default.Add, null) }, text = { Text(strings.newEvent) })
+                                }
+                            }
                         }
                     ) { padding ->
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
+                            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = horizontalPadding)
                         ) {
                             if (selectedTab == 1) {
                                 TasksTab(tasks, settings.showCompletedTasks, onAdd = { tasks.add(TodoItem(System.currentTimeMillis(), it)); saveTasks() },
@@ -261,6 +283,10 @@ fun CalendarApp() {
                                     events = events,
                                     firstDayOfWeek = settings.firstDayOfWeek,
                                     showWeekends = settings.showWeekends,
+                                    gridStyle = settings.gridStyle,
+                                    cardSize = settings.cardSize,
+                                    cardRadius = settings.cardRadius,
+                                    density = settings.density,
                                     locale = locale,
                                     onSelectDate = { selectedDate = it; viewMode = CalendarViewMode.DAY }
                                 )
@@ -268,7 +294,14 @@ fun CalendarApp() {
 
                             val rangeStart = when (viewMode) {
                                 CalendarViewMode.DAY -> selectedDate
-                                CalendarViewMode.WEEK -> selectedDate.with(java.time.DayOfWeek.MONDAY)
+                                CalendarViewMode.WEEK -> {
+                                    val first = when (settings.firstDayOfWeek) {
+                                        "SUNDAY" -> java.time.DayOfWeek.SUNDAY
+                                        "SATURDAY" -> java.time.DayOfWeek.SATURDAY
+                                        else -> java.time.DayOfWeek.MONDAY
+                                    }
+                                    selectedDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(first))
+                                }
                                 CalendarViewMode.MONTH -> month.atDay(1)
                                 CalendarViewMode.AGENDA -> LocalDate.now()
                             }
@@ -295,12 +328,9 @@ fun CalendarApp() {
                                     (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
                                         event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
                             }.let { list ->
-                when {
-                    sortByTitle -> list.sortedBy { it.title.lowercase(locale) }
-                    settings.sortEventsBy == "CATEGORY" -> list.sortedWith(
-                        compareBy<CalendarEvent> { it.category.lowercase(locale) }
-                            .thenBy { it.date }.thenBy { it.time }
-                    )
+                when (settings.sortEventsBy) {
+                    "TITLE" -> list.sortedBy { it.title.lowercase(locale) }
+                    "CATEGORY" -> list.sortedWith(compareBy<CalendarEvent> { it.category.lowercase(locale) }.thenBy { it.date }.thenBy { it.time })
                     else -> list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
                 }
             }
@@ -315,8 +345,15 @@ fun CalendarApp() {
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { sortByTitle = !sortByTitle }) {
-                                    Text(if (sortByTitle) "По названию" else "По времени")
+                                TextButton(onClick = {
+                                    val next = when (settings.sortEventsBy) {
+                                        "TIME" -> "TITLE"
+                                        "TITLE" -> "CATEGORY"
+                                        else -> "TIME"
+                                    }
+                                    settingsScope.launch { settingsRepository.update { copy(sortEventsBy = next) } }
+                                }) {
+                                    Text(when (settings.sortEventsBy) { "TITLE" -> "По названию"; "CATEGORY" -> "По категории"; else -> "По времени" })
                                 }
                                 TextButton(onClick = {
                                     val shareText = visibleEvents.joinToString("\n") { "${it.date} ${it.time} — ${it.title}" }
@@ -343,7 +380,7 @@ fun CalendarApp() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         TextButton(onClick = {
-                                            title = ""; time = "12:00"; description = ""; category = "Личное"
+                                            title = ""; time = settings.defaultEventTime; description = ""; category = settings.defaultCategory
                                             showAddDialog = true
                                         }) { Text("Добавить событие") }
                                     }
@@ -351,7 +388,7 @@ fun CalendarApp() {
                             } else {
                                 LazyColumn(
                                     modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
                                     contentPadding = PaddingValues(top = 8.dp, bottom = 100.dp)
                                 ) {
                                     items(visibleEvents, key = { it.id }) { event ->
@@ -359,6 +396,10 @@ fun CalendarApp() {
                                             event = event,
                                             locale = locale,
                                             timeFormat = settings.timeFormat,
+                                            transparency = settings.transparency,
+                                            cardRadius = settings.cardRadius,
+                                            cardSize = settings.cardSize,
+                                            density = settings.density,
                                             showDescription = settings.showEventDescriptions,
                                             showCategory = settings.showEventCategories,
                                             showTime = settings.showEventTime,
@@ -476,6 +517,10 @@ private fun MonthCalendar(
     events: List<CalendarEvent>,
     firstDayOfWeek: String,
     showWeekends: Boolean,
+    gridStyle: String,
+    cardSize: String,
+    cardRadius: Int,
+    density: String,
     locale: Locale,
     onSelectDate: (LocalDate) -> Unit
 ) {
@@ -490,7 +535,18 @@ private fun MonthCalendar(
     val firstOffset = (month.atDay(1).dayOfWeek.value - start + 7) % 7
     val rowCount = (firstOffset + month.lengthOfMonth() + 6) / 7
 
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val cellShape = when (gridStyle) {
+        "MINIMAL" -> RoundedCornerShape(4.dp)
+        "ROUNDED" -> RoundedCornerShape(cardRadius.dp)
+        else -> CircleShape
+    }
+    val cellRatio = when (cardSize) {
+        "COMPACT" -> 1.18f
+        "LARGE" -> 0.84f
+        else -> 1f
+    }
+    val cellGap = when (density) { "COMPACT" -> 2.dp; "COMFORTABLE" -> 8.dp; else -> 5.dp }
+    Column(verticalArrangement = Arrangement.spacedBy(cellGap)) {
         Row(Modifier.fillMaxWidth()) {
             visibleIndexes.forEach { index ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -504,14 +560,14 @@ private fun MonthCalendar(
                 visibleIndexes.forEach { column ->
                     val day = row * 7 + column - firstOffset + 1
                     Box(
-                        Modifier.weight(1f).aspectRatio(1f).padding(2.dp)
+                        Modifier.weight(1f).aspectRatio(cellRatio).padding(2.dp)
                             .background(
                                 when {
                                     day !in 1..month.lengthOfMonth() -> Color.Transparent
                                     month.atDay(day) == selectedDate -> MaterialTheme.colorScheme.primary
                                     month.atDay(day) == LocalDate.now() -> MaterialTheme.colorScheme.primaryContainer
                                     else -> MaterialTheme.colorScheme.surfaceContainerLow
-                                }, CircleShape
+                                }, cellShape
                             )
                             .clickable(enabled = day in 1..month.lengthOfMonth()) { onSelectDate(month.atDay(day)) },
                         contentAlignment = Alignment.Center
@@ -541,6 +597,10 @@ private fun EventCard(
     event: CalendarEvent,
     locale: Locale,
     timeFormat: String,
+    transparency: Float,
+    cardRadius: Int,
+    cardSize: String,
+    density: String,
     showDescription: Boolean,
     showCategory: Boolean,
     showTime: Boolean,
@@ -557,10 +617,12 @@ private fun EventCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        shape = RoundedCornerShape(cardRadius.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = transparency.coerceIn(0.3f, 1f)))
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val horizontalCardPadding = when (density) { "COMPACT" -> 10.dp; "COMFORTABLE" -> 20.dp; else -> 16.dp }
+        val verticalCardPadding = when (cardSize) { "COMPACT" -> 6.dp; "LARGE" -> 18.dp; else -> 12.dp }
+        Row(Modifier.padding(horizontal = horizontalCardPadding, vertical = verticalCardPadding), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 if (showTime) Text(displayTime, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text(event.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clickable(onClick = onEdit))
