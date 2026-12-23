@@ -303,6 +303,30 @@ fun SettingsScreen(
             update { copy(animationSpeed = it) }
         }
 
+        SettingsHeader("ОТОБРАЖЕНИЕ СОБЫТИЙ")
+
+        SettingsSwitch("Показывать описания", settings.showEventDescriptions) {
+            update { copy(showEventDescriptions = it) }
+        }
+        SettingsSwitch("Показывать категории", settings.showEventCategories) {
+            update { copy(showEventCategories = it) }
+        }
+        SettingsSwitch("Скрывать прошедшие события", settings.hidePastEvents) {
+            update { copy(hidePastEvents = it) }
+        }
+        SettingsChoice(
+            "Экран при запуске",
+            settings.defaultView,
+            listOf(
+                "MONTH" to "Месяц",
+                "WEEK" to "Неделя",
+                "DAY" to "День",
+                "AGENDA" to "Список"
+            )
+        ) {
+            update { copy(defaultView = it) }
+        }
+
         SettingsHeader("ФОРМАТ ВРЕМЕНИ")
 
         SettingsChoice(
