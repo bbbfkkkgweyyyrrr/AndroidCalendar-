@@ -18,8 +18,6 @@ import com.calendar.app.data.CalendarSettings
 import com.calendar.app.data.SettingsRepository
 import kotlinx.coroutines.launch
 
-@Composable
-
 private fun settingText(value: String, language: String): String {
     val lang = when (language) {
         "SYSTEM" -> java.util.Locale.getDefault().language
@@ -121,6 +119,7 @@ private fun settingText(value: String, language: String): String {
     return translations[value] ?: value
 }
 
+@Composable
 fun SettingsScreen(
     settings: CalendarSettings,
     repository: SettingsRepository,
