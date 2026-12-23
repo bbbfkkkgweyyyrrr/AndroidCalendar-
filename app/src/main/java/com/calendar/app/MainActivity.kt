@@ -295,9 +295,12 @@ fun CalendarApp() {
                                     (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
                                         event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
                             }.let { list ->
-                when (settings.sortEventsBy) {
-                    "TITLE" -> list.sortedBy { it.title.lowercase(locale) }
-                    "CATEGORY" -> list.sortedWith(compareBy<CalendarEvent> { it.category.lowercase(locale) }.thenBy { it.date }.thenBy { it.time })
+                when {
+                    sortByTitle -> list.sortedBy { it.title.lowercase(locale) }
+                    settings.sortEventsBy == "CATEGORY" -> list.sortedWith(
+                        compareBy<CalendarEvent> { it.category.lowercase(locale) }
+                            .thenBy { it.date }.thenBy { it.time }
+                    )
                     else -> list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
                 }
             }
@@ -581,7 +584,7 @@ private fun TasksTab(tasks: List<TodoItem>, showCompleted: Boolean, onAdd: (Stri
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
         Text("Список дел", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("\${tasks.count { !it.done }} осталось · \${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${tasks.count { !it.done }} осталось · ${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Новая задача") })
@@ -620,7 +623,7 @@ private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>) {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard("Всего событий", events.size.toString(), Modifier.weight(1f))
-            MetricCard("Задачи", "\${tasks.count { it.done }}/\${tasks.size}", Modifier.weight(1f))
+            MetricCard("Задачи", "${tasks.count { it.done }}/${tasks.size}", Modifier.weight(1f))
         }
         Spacer(Modifier.height(20.dp))
         Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
