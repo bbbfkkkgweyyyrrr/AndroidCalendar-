@@ -47,6 +47,7 @@ import com.calendar.app.data.SettingsRepository
 import com.calendar.app.ui.localization.AppLanguage
 import com.calendar.app.ui.localization.LocalAppStrings
 import com.calendar.app.ui.localization.ProvideAppStrings
+import com.calendar.app.ui.localization.translateUiText
 import com.calendar.app.ui.settings.SettingsScreen
 import com.calendar.app.ui.theme.CalendarTheme
 import com.calendar.app.ui.theme.CalendarThemeMode
@@ -156,14 +157,14 @@ fun CalendarApp() {
                             TopAppBar(
                                 title = {
                                     Column {
-                                        Text(listOf("Календарь", "Задачи", "Статистика")[selectedTab.coerceIn(0, 2)], fontWeight = FontWeight.Bold)
-                                        Text("Планируй своё время", style = MaterialTheme.typography.labelSmall,
+                                        Text(translateUiText(listOf("Календарь", "Задачи", "Статистика")[selectedTab.coerceIn(0, 2)], AppLanguage.fromName(settings.language)), fontWeight = FontWeight.Bold)
+                                        Text(translateUiText("Планируй своё время", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 actions = {
                                     IconButton(onClick = { showSearch = !showSearch; searchQuery = "" }) {
-                                        Icon(if (showSearch) Icons.Default.Close else Icons.Default.Search, "Поиск")
+                                        Icon(if (showSearch) Icons.Default.Close else Icons.Default.Search, translateUiText("Поиск", AppLanguage.fromName(settings.language)))
                                     }
                                     IconButton(onClick = {
                                         selectedDate = LocalDate.now()
@@ -171,7 +172,7 @@ fun CalendarApp() {
                                         viewMode = CalendarViewMode.DAY
                                     }) { Icon(Icons.Default.Today, strings.today) }
                                     IconButton(onClick = { showDatePicker = true }) {
-                                        Icon(Icons.Default.Event, "Выбрать дату")
+                                        Icon(Icons.Default.Event, translateUiText("Выбрать дату", AppLanguage.fromName(settings.language)))
                                     }
                                     IconButton(onClick = { showSettings = true }) {
                                         Icon(Icons.Default.Settings, strings.settings)
@@ -185,10 +186,10 @@ fun CalendarApp() {
                                 containerColor = if (settings.navigationStyle == "BAR") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
                                 tonalElevation = if (settings.navigationStyle == "BAR") 3.dp else 0.dp
                             ) {
-                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text("Календарь") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
-                                NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text("Задачи") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
-                                NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text("Статистика") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
-                                NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text("Настройки") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Календарь", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Задачи", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Статистика", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text(strings.settings) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
                             }
                         },
                         floatingActionButton = {
@@ -264,8 +265,8 @@ fun CalendarApp() {
                                 Text(
                                     when (viewMode) {
                                         CalendarViewMode.DAY -> selectedDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", locale))
-                                        CalendarViewMode.WEEK -> "Неделя · " + selectedDate.format(DateTimeFormatter.ofPattern("d MMM", locale))
-                                        CalendarViewMode.AGENDA -> "Все события"
+                                        CalendarViewMode.WEEK -> translateUiText("Неделя", AppLanguage.fromName(settings.language)) + " · " + selectedDate.format(DateTimeFormatter.ofPattern("d MMM", locale))
+                                        CalendarViewMode.AGENDA -> translateUiText("Все события", AppLanguage.fromName(settings.language))
                                         CalendarViewMode.MONTH -> month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
                                             .replaceFirstChar { it.uppercase() } + " ${month.year}"
                                     },
@@ -284,10 +285,10 @@ fun CalendarApp() {
                             }
 
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(selected = quickFilter == "ALL", onClick = { quickFilter = "ALL" }, label = { Text("Все") })
-                FilterChip(selected = quickFilter == "TODAY", onClick = { quickFilter = "TODAY"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.DAY }, label = { Text("Сегодня") })
-                FilterChip(selected = quickFilter == "TOMORROW", onClick = { quickFilter = "TOMORROW"; selectedDate = LocalDate.now().plusDays(1); viewMode = CalendarViewMode.DAY }, label = { Text("Завтра") })
-                FilterChip(selected = quickFilter == "WEEK", onClick = { quickFilter = "WEEK"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.WEEK }, label = { Text("7 дней") })
+                FilterChip(selected = quickFilter == "ALL", onClick = { quickFilter = "ALL" }, label = { Text(translateUiText("Все", AppLanguage.fromName(settings.language))) })
+                FilterChip(selected = quickFilter == "TODAY", onClick = { quickFilter = "TODAY"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.DAY }, label = { Text(strings.today) })
+                FilterChip(selected = quickFilter == "TOMORROW", onClick = { quickFilter = "TOMORROW"; selectedDate = LocalDate.now().plusDays(1); viewMode = CalendarViewMode.DAY }, label = { Text(strings.tomorrow) })
+                FilterChip(selected = quickFilter == "WEEK", onClick = { quickFilter = "WEEK"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.WEEK }, label = { Text(translateUiText("7 дней", AppLanguage.fromName(settings.language))) })
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 CalendarViewMode.entries.forEachIndexed { index, mode ->
@@ -391,8 +392,8 @@ fun CalendarApp() {
                                         }
                                         context.startActivity(Intent.createChooser(sendIntent, "Поделиться расписанием"))
                                     }
-                                }) { Text("Поделиться") }
-                                TextButton(onClick = { quickFilter = "ALL"; searchQuery = "" }) { Text("Сбросить фильтры") }
+                                }) { Text(translateUiText("Поделиться", AppLanguage.fromName(settings.language))) }
+                                TextButton(onClick = { quickFilter = "ALL"; searchQuery = "" }) { Text(translateUiText("Сбросить фильтры", AppLanguage.fromName(settings.language))) }
                             }
                             if (visibleEvents.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -401,13 +402,13 @@ fun CalendarApp() {
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.height(8.dp))
                                         Text(
-                                            if (searchQuery.isNotBlank()) "Ничего не найдено" else "Событий нет",
+                                            if (searchQuery.isNotBlank()) translateUiText("Ничего не найдено", AppLanguage.fromName(settings.language)) else translateUiText("Событий нет", AppLanguage.fromName(settings.language)),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         TextButton(onClick = {
                                             title = ""; time = settings.defaultEventTime; description = ""; category = settings.defaultCategory
                                             showAddDialog = true
-                                        }) { Text("Добавить событие") }
+                                        }) { Text(translateUiText("Добавить событие", AppLanguage.fromName(settings.language))) }
                                     }
                                 }
                             } else {
@@ -677,8 +678,8 @@ private fun EventCard(
                 if (showCategory) Text(event.category, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
             }
-            TextButton(onClick = onEdit) { Text("Изменить") }
-            TextButton(onClick = onDuplicate) { Text("Копия") }
+            TextButton(onClick = onEdit) { Text(translateUiText("Изменить", AppLanguage.fromName(settings.language))) }
+            TextButton(onClick = onDuplicate) { Text(translateUiText("Копия", AppLanguage.fromName(settings.language))) }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Удалить") }
         }
     }
@@ -699,7 +700,7 @@ private fun TasksTab(
 ) {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
-        Text("Список дел", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(translateUiText("Список дел", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("${tasks.count { !it.done }} осталось · ${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -735,20 +736,20 @@ private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>, se
     val upcoming = events.count { it.date >= today }
     val categories = events.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
-        Text("Статистика", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Сводка по календарю", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(translateUiText("Статистика", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(translateUiText("Сводка по календарю", AppLanguage.fromName(settings.language)), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Сегодня", todayCount.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
-            MetricCard("Предстоит", upcoming.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard(translateUiText("Сегодня", AppLanguage.fromName(settings.language)), todayCount.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard(translateUiText("Предстоит", AppLanguage.fromName(settings.language)), upcoming.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Всего событий", events.size.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
-            MetricCard("Задачи", "${tasks.count { it.done }}/${tasks.size}", Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard(translateUiText("Всего событий", AppLanguage.fromName(settings.language)), events.size.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard(translateUiText("Задачи", AppLanguage.fromName(settings.language)), "${tasks.count { it.done }}/${tasks.size}", Modifier.weight(1f), settings.cardRadius, settings.transparency)
         }
         Spacer(Modifier.height(20.dp))
-        Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(translateUiText("Категории", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         if (categories.isEmpty()) Text("Добавь события, чтобы увидеть статистику.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         else categories.forEach { (category, count) ->
