@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.calendar.app.data.CalendarSettings
 import com.calendar.app.data.SettingsRepository
 import kotlinx.coroutines.launch
+import com.calendar.app.ui.localization.AppLanguage
 
 @Composable
 fun SettingsScreen(
