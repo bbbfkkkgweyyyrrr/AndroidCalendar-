@@ -104,7 +104,7 @@ fun CalendarApp() {
             var showDatePicker by remember { mutableStateOf(false) }
             var searchQuery by remember { mutableStateOf("") }
             var title by remember { mutableStateOf("") }
-            var time by remember { mutableStateOf("12:00") }
+            var time by remember { mutableStateOf(settings.defaultEventTime) }
             var description by remember { mutableStateOf("") }
             var category by remember { mutableStateOf(settings.defaultCategory) }
             var month by remember { mutableStateOf(YearMonth.now()) }
@@ -174,7 +174,7 @@ fun CalendarApp() {
                                 onClick = {
                                     editingEventId = null
                                     title = ""
-                                    time = "12:00"
+                                    time = settings.defaultEventTime
                                     description = ""
                                     category = settings.defaultCategory
                                     showAddDialog = true
@@ -188,7 +188,7 @@ fun CalendarApp() {
                             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
                         ) {
                             if (selectedTab == 1) {
-                                TasksTab(tasks, onAdd = { tasks.add(TodoItem(System.currentTimeMillis(), it)); saveTasks() },
+                                TasksTab(tasks, settings.showCompletedTasks, onAdd = { tasks.add(TodoItem(System.currentTimeMillis(), it)); saveTasks() },
                                     onToggle = { id -> val index = tasks.indexOfFirst { it.id == id }; if (index >= 0) tasks[index] = tasks[index].copy(done = !tasks[index].done); saveTasks() },
                                     onDelete = { id -> tasks.removeAll { it.id == id }; saveTasks() })
                             } else if (selectedTab == 2) {
@@ -295,8 +295,11 @@ fun CalendarApp() {
                                     (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
                                         event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
                             }.let { list ->
-                if (sortByTitle) list.sortedBy { it.title.lowercase(locale) }
-                else list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+                when (settings.sortEventsBy) {
+                    "TITLE" -> list.sortedBy { it.title.lowercase(locale) }
+                    "CATEGORY" -> list.sortedWith(compareBy<CalendarEvent> { it.category.lowercase(locale) }.thenBy { it.date }.thenBy { it.time })
+                    else -> list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+                }
             }
 
                             if (viewMode == CalendarViewMode.MONTH) {
@@ -355,6 +358,8 @@ fun CalendarApp() {
                                             timeFormat = settings.timeFormat,
                                             showDescription = settings.showEventDescriptions,
                                             showCategory = settings.showEventCategories,
+                                            showTime = settings.showEventTime,
+                                            showDate = settings.showEventDate,
                                             onDelete = {
                                                 if (settings.confirmDelete) deleteCandidate = event
                                                 else eventRepository.deleteEvent(event.id)
@@ -535,6 +540,8 @@ private fun EventCard(
     timeFormat: String,
     showDescription: Boolean,
     showCategory: Boolean,
+    showTime: Boolean,
+    showDate: Boolean,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit
@@ -552,9 +559,9 @@ private fun EventCard(
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(displayTime, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                if (showTime) Text(displayTime, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text(event.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clickable(onClick = onEdit))
-                Text(event.date.format(DateTimeFormatter.ofPattern("d MMM", locale)),
+                if (showDate) Text(event.date.format(DateTimeFormatter.ofPattern("d MMM", locale)),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (showDescription && event.description.isNotBlank()) Text(event.description,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -570,7 +577,7 @@ private fun EventCard(
 
 
 @Composable
-private fun TasksTab(tasks: List<TodoItem>, onAdd: (String) -> Unit, onToggle: (Long) -> Unit, onDelete: (Long) -> Unit) {
+private fun TasksTab(tasks: List<TodoItem>, showCompleted: Boolean, onAdd: (String) -> Unit, onToggle: (Long) -> Unit, onDelete: (Long) -> Unit) {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
         Text("Список дел", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -583,7 +590,7 @@ private fun TasksTab(tasks: List<TodoItem>, onAdd: (String) -> Unit, onToggle: (
         Spacer(Modifier.height(12.dp))
         if (tasks.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Задач пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-            items(tasks, key = { it.id }) { task ->
+            items(tasks.filter { showCompleted || !it.done }, key = { it.id }) { task ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = task.done, onCheckedChange = { onToggle(task.id) })
