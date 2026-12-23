@@ -1,6 +1,7 @@
 package com.calendar.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -27,7 +28,8 @@ data class CalendarSettings(
     val fabSize: String = "NORMAL",
     val timeFormat: String = "24H",
     val firstDayOfWeek: String = "MONDAY",
-    val showWeekends: Boolean = true
+    val showWeekends: Boolean = true,
+    val language: String = "SYSTEM"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -46,9 +48,8 @@ class SettingsRepository(private val context: Context) {
         val fabSize = stringPreferencesKey("fab_size")
         val timeFormat = stringPreferencesKey("time_format")
         val firstDayOfWeek = stringPreferencesKey("first_day_of_week")
-        val showWeekends = androidx.datastore.preferences.core.booleanPreferencesKey(
-            "show_weekends"
-        )
+        val showWeekends = booleanPreferencesKey("show_weekends")
+        val language = stringPreferencesKey("language")
     }
 
     val settings: Flow<CalendarSettings> =
@@ -68,11 +69,14 @@ class SettingsRepository(private val context: Context) {
                 fabSize = preferences[Keys.fabSize] ?: "NORMAL",
                 timeFormat = preferences[Keys.timeFormat] ?: "24H",
                 firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
-                showWeekends = preferences[Keys.showWeekends] ?: true
+                showWeekends = preferences[Keys.showWeekends] ?: true,
+                language = preferences[Keys.language] ?: "SYSTEM"
             )
         }
 
-    suspend fun update(transform: (CalendarSettings) -> CalendarSettings) {
+    suspend fun update(
+        transform: (CalendarSettings) -> CalendarSettings
+    ) {
         context.settingsDataStore.edit { preferences ->
             val current = CalendarSettings(
                 theme = preferences[Keys.theme] ?: "SYSTEM",
@@ -89,29 +93,34 @@ class SettingsRepository(private val context: Context) {
                 fabSize = preferences[Keys.fabSize] ?: "NORMAL",
                 timeFormat = preferences[Keys.timeFormat] ?: "24H",
                 firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
-                showWeekends = preferences[Keys.showWeekends] ?: true
+                showWeekends = preferences[Keys.showWeekends] ?: true,
+                language = preferences[Keys.language] ?: "SYSTEM"
             )
 
             val updated = transform(current)
 
             preferences[Keys.theme] = updated.theme
             preferences[Keys.accentColor] = updated.accentColor
-            preferences[Keys.transparency] = updated.transparency.coerceIn(0f, 1f)
-            preferences[Keys.cardRadius] = updated.cardRadius.coerceIn(0, 40)
+            preferences[Keys.transparency] =
+                updated.transparency.coerceIn(0f, 1f)
+            preferences[Keys.cardRadius] =
+                updated.cardRadius.coerceIn(0, 40)
             preferences[Keys.cardSize] = updated.cardSize
             preferences[Keys.navigationStyle] = updated.navigationStyle
             preferences[Keys.gridStyle] = updated.gridStyle
             preferences[Keys.density] = updated.density
             preferences[Keys.animationStyle] = updated.animationStyle
-            preferences[Keys.animationSpeed] = updated.animationSpeed.coerceIn(0.5f, 2f)
+            preferences[Keys.animationSpeed] =
+                updated.animationSpeed.coerceIn(0.5f, 2f)
             preferences[Keys.fabSize] = updated.fabSize
             preferences[Keys.timeFormat] = updated.timeFormat
             preferences[Keys.firstDayOfWeek] = updated.firstDayOfWeek
             preferences[Keys.showWeekends] = updated.showWeekends
+            preferences[Keys.language] = updated.language
         }
     }
 
     suspend fun reset() {
         context.settingsDataStore.edit { it.clear() }
     }
-} 
+}
