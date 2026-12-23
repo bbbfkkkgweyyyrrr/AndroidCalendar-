@@ -52,6 +52,8 @@ class EventRepository(context: Context) {
 
             result
         } catch (e: Exception) {
+            // Keep the original payload for recovery instead of silently discarding it.
+            preferences.edit().putString("events_corrupt_backup", json).apply()
             emptyList()
         }
     }
