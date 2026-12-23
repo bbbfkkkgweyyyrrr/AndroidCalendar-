@@ -33,8 +33,11 @@ import com.calendar.app.ui.calendar.EventEditorScreen
 import com.calendar.app.ui.settings.SettingsScreen
 import com.calendar.app.ui.theme.CalendarTheme
 import com.calendar.app.ui.theme.CalendarThemeMode
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -67,8 +70,9 @@ fun CalendarApp() {
     var showEditor by remember { mutableStateOf(false) }
     var editorDate by remember { mutableStateOf(LocalDate.now()) }
 
-    // События находятся в общем состоянии приложения.
-    var events by remember { mutableStateOf(listOf<CalendarEvent>()) }
+    var events by remember {
+        mutableStateOf(listOf<CalendarEvent>())
+    }
 
     val themeMode = when (settings.theme) {
         "LIGHT" -> CalendarThemeMode.LIGHT
@@ -81,7 +85,7 @@ fun CalendarApp() {
     CalendarTheme(
         mode = themeMode,
         seedColor = if (settings.theme == "NOTHING") {
-            Color(0xFFFF3B30)
+            Color.White
         } else {
             Color(settings.accentColor)
         },
@@ -114,6 +118,7 @@ fun CalendarApp() {
 
             else -> {
                 CalendarMainScreen(
+                    settings = settings,
                     events = events,
                     onDeleteEvent = { id ->
                         events = events.filterNot { it.id == id }
@@ -132,29 +137,115 @@ fun CalendarApp() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarMainScreen(
+    settings: CalendarSettings,
     events: List<CalendarEvent>,
     onDeleteEvent: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onAddEvent: (LocalDate) -> Unit
 ) {
     val today = LocalDate.now()
+    val scheme = MaterialTheme.colorScheme
 
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(today) }
 
+    val radius = settings.cardRadius.coerceIn(0, 40).dp
+    val alpha = settings.transparency.coerceIn(0.3f, 1f)
+
+    val cardShape = RoundedCornerShape(radius)
+
+    val firstDay = when (settings.firstDayOfWeek) {
+        "SUNDAY" -> DayOfWeek.SUNDAY
+        "SATURDAY" -> DayOfWeek.SATURDAY
+        else -> DayOfWeek.MONDAY
+    }
+
+    val allDays = (0..6).map {
+        firstDay.plus(it.toLong())
+    }
+
+    val visibleDays = if (settings.showWeekends) {
+        allDays
+    } else {
+        allDays.filter {
+            it != DayOfWeek.SATURDAY &&
+                it != DayOfWeek.SUNDAY
+        }
+    }
+
+    val weekdayNames = visibleDays.map {
+        it.getDisplayName(
+            TextStyle.SHORT,
+            Locale("ru")
+        ).replaceFirstChar { char ->
+            char.uppercase()
+        }
+    }
+
+    val firstDate = month.atDay(1)
+
+    val offset = visibleDays.indexOf(firstDate.dayOfWeek)
+        .let { if (it >= 0) it else 0 }
+
+    val visibleDates = (1..month.lengthOfMonth())
+        .map { month.atDay(it) }
+        .filter {
+            settings.showWeekends ||
+                (it.dayOfWeek != DayOfWeek.SATURDAY &&
+                    it.dayOfWeek != DayOfWeek.SUNDAY)
+        }
+
+    val cells = List(offset) { null } + visibleDates
+
+    val cellAspect = when (settings.cardSize) {
+        "COMPACT" -> 1.25f
+        "LARGE" -> 0.78f
+        else -> 1f
+    }
+
+    val eventPadding = when (settings.cardSize) {
+        "COMPACT" -> 10.dp
+        "LARGE" -> 22.dp
+        else -> 16.dp
+    }
+
+    val fabSize = when (settings.fabSize) {
+        "SMALL" -> 48.dp
+        "LARGE" -> 68.dp
+        else -> 56.dp
+    }
+
+    val displayedEvents = events.filter {
+        it.date == selectedDate
+    }
+
     Scaffold(
+        containerColor = scheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = scheme.background
+                ),
                 title = {
                     Column {
                         Text(
-                            "Мой календарь",
-                            fontWeight = FontWeight.Bold
+                            if (settings.theme == "NOTHING") {
+                                "CALENDAR"
+                            } else {
+                                "Мой календарь"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onBackground
                         )
+
                         Text(
-                            "Планируй своё время",
+                            if (settings.theme == "NOTHING") {
+                                "ORGANIZE YOUR TIME"
+                            } else {
+                                "Планируй своё время"
+                            },
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = scheme.onSurfaceVariant
                         )
                     }
                 },
@@ -163,11 +254,19 @@ fun CalendarMainScreen(
                         month = YearMonth.now()
                         selectedDate = today
                     }) {
-                        Icon(Icons.Default.Today, "Сегодня")
+                        Icon(
+                            Icons.Default.Today,
+                            "Сегодня",
+                            tint = scheme.onSurface
+                        )
                     }
 
                     IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, "Настройки")
+                        Icon(
+                            Icons.Default.Settings,
+                            "Настройки",
+                            tint = scheme.onSurface
+                        )
                     }
                 }
             )
@@ -175,18 +274,31 @@ fun CalendarMainScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddEvent(selectedDate) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                modifier = Modifier.size(fabSize),
+                containerColor = scheme.primary,
+                contentColor = scheme.onPrimary,
+                shape = if (settings.theme == "NOTHING") {
+                    RoundedCornerShape(18.dp)
+                } else {
+                    CircleShape
+                }
             ) {
-                Icon(Icons.Default.Add, "Добавить событие")
+                Icon(
+                    Icons.Default.Add,
+                    "Добавить событие",
+                    modifier = Modifier.size(
+                        if (settings.fabSize == "LARGE") 30.dp else 24.dp
+                    )
+                )
             }
         }
     ) { padding ->
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(12.dp))
 
@@ -199,9 +311,11 @@ fun CalendarMainScreen(
                     month.month.getDisplayName(
                         TextStyle.FULL_STANDALONE,
                         Locale("ru")
-                    ).replaceFirstChar { it.uppercase() } + " ${month.year}",
+                    ).replaceFirstChar { it.uppercase() } +
+                        " ${month.year}",
                     fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onBackground
                 )
 
                 Row {
@@ -221,18 +335,16 @@ fun CalendarMainScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-
             Row(Modifier.fillMaxWidth()) {
-                weekdays.forEach { day ->
+                weekdayNames.forEach { day ->
                     Box(
                         Modifier.weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             day,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp
+                            color = scheme.onSurfaceVariant,
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -240,93 +352,111 @@ fun CalendarMainScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            val offset = month.atDay(1).dayOfWeek.value - 1
-            val cells = List(offset) { 0 } +
-                (1..month.lengthOfMonth()).toList()
+            val gridColumns = visibleDays.size
 
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                cells.chunked(7).forEach { week ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(
+                    if (settings.density == "COMPACT") 3.dp
+                    else if (settings.density == "COMFORTABLE") 11.dp
+                    else 6.dp
+                )
+            ) {
+                cells.chunked(gridColumns).forEach { week ->
                     Row(Modifier.fillMaxWidth()) {
-                        (week + List(7 - week.size) { 0 }).forEach { day ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .padding(2.dp)
-                                    .background(
-                                        when {
-                                            day == 0 -> Color.Transparent
-                                            selectedDate == month.atDay(day) ->
-                                                MaterialTheme.colorScheme.primary
-                                            today == month.atDay(day) ->
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            else -> Color.Transparent
-                                        },
-                                        CircleShape
-                                    )
-                                    .clickable(enabled = day != 0) {
-                                        selectedDate = month.atDay(day)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (day != 0) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            "$day",
-                                            color = if (
-                                                selectedDate == month.atDay(day)
-                                            ) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            fontWeight = if (
-                                                today == month.atDay(day)
-                                            ) FontWeight.Bold else FontWeight.Normal
-                                        )
+                        (week + List(gridColumns - week.size) { null })
+                            .forEach { date ->
 
-                                        if (events.any {
-                                            it.date == month.atDay(day)
-                                        }) {
-                                            Box(
-                                                Modifier
-                                                    .size(4.dp)
-                                                    .background(
-                                                        MaterialTheme.colorScheme.tertiary,
-                                                        CircleShape
-                                                    )
+                                val isSelected = date == selectedDate
+                                val isToday = date == today
+                                val hasEvents = date != null &&
+                                    events.any { it.date == date }
+
+                                val shape = when (settings.gridStyle) {
+                                    "MINIMAL" -> CircleShape
+                                    "ROUNDED" -> RoundedCornerShape(12.dp)
+                                    else -> CircleShape
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(cellAspect)
+                                        .padding(2.dp)
+                                        .background(
+                                            color = when {
+                                                date == null -> Color.Transparent
+                                                isSelected -> scheme.primary
+                                                isToday -> scheme.primaryContainer
+                                                    .copy(alpha = alpha)
+                                                else -> Color.Transparent
+                                            },
+                                            shape = shape
+                                        )
+                                        .clickable(enabled = date != null) {
+                                            selectedDate = date!!
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (date != null) {
+                                        Column(
+                                            horizontalAlignment =
+                                                Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                "${date.dayOfMonth}",
+                                                color = when {
+                                                    isSelected ->
+                                                        scheme.onPrimary
+                                                    isToday ->
+                                                        scheme.onPrimaryContainer
+                                                    else ->
+                                                        scheme.onSurface
+                                                },
+                                                fontWeight = if (
+                                                    isToday || isSelected
+                                                ) FontWeight.Bold
+                                                else FontWeight.Normal
                                             )
+
+                                            if (hasEvents) {
+                                                Spacer(
+                                                    Modifier.height(3.dp)
+                                                )
+
+                                                Box(
+                                                    Modifier
+                                                        .size(4.dp)
+                                                        .background(
+                                                            scheme.tertiary,
+                                                            CircleShape
+                                                        )
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
 
             Text(
                 selectedDate.format(
-                    java.time.format.DateTimeFormatter.ofPattern(
+                    DateTimeFormatter.ofPattern(
                         "d MMMM, EEEE",
                         Locale("ru")
                     )
                 ).replaceFirstChar { it.uppercase() },
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onBackground
             )
 
             Spacer(Modifier.height(12.dp))
 
-            val selectedEvents = events.filter {
-                it.date == selectedDate
-            }
-
-            if (selectedEvents.isEmpty()) {
+            if (displayedEvents.isEmpty()) {
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -340,14 +470,14 @@ fun CalendarMainScreen(
                             Icons.Default.CalendarMonth,
                             null,
                             modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = scheme.onSurfaceVariant
                         )
 
                         Spacer(Modifier.height(8.dp))
 
                         Text(
                             "На этот день событий нет",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = scheme.onSurfaceVariant
                         )
                     }
                 }
@@ -356,35 +486,61 @@ fun CalendarMainScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(selectedEvents, key = { it.id }) { event ->
+                    items(displayedEvents, key = { it.id }) { event ->
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp)
+                            shape = cardShape,
+                            colors = CardDefaults.cardColors(
+                                containerColor = scheme.surfaceVariant
+                                    .copy(alpha = alpha)
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(eventPadding),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
+                                    val formattedTime = runCatching {
+                                        val time = LocalTime.parse(event.time)
+
+                                        if (settings.timeFormat == "12H") {
+                                            time.format(
+                                                DateTimeFormatter.ofPattern(
+                                                    "h:mm a",
+                                                    Locale("en")
+                                                )
+                                            )
+                                        } else {
+                                            time.format(
+                                                DateTimeFormatter.ofPattern(
+                                                    "HH:mm"
+                                                )
+                                            )
+                                        }
+                                    }.getOrDefault(event.time)
+
                                     Text(
-                                        event.time,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        formattedTime,
+                                        color = scheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
 
                                     Text(
                                         event.title,
                                         fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.onSurface
                                     )
                                 }
 
-                                IconButton(
-                                    onClick = {
-                                        onDeleteEvent(event.id)
-                                    }
-                                ) {
-                                    Icon(Icons.Default.Delete, "Удалить")
+                                IconButton(onClick = {
+                                    onDeleteEvent(event.id)
+                                }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        "Удалить",
+                                        tint = scheme.onSurface
+                                    )
                                 }
                             }
                         }
