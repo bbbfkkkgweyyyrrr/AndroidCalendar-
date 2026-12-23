@@ -112,6 +112,7 @@ fun CalendarApp() {
             fun saveTasks() { val array = JSONArray(); tasks.forEach { task -> array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done)) }; taskPreferences.edit().putString("items", array.toString()).apply() }
             var showAddDialog by remember { mutableStateOf(false) }
             var deleteCandidate by remember { mutableStateOf<CalendarEvent?>(null) }
+            var deleteTaskCandidate by remember { mutableStateOf<TodoItem?>(null) }
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
             var editingEventId by remember { mutableStateOf<Int?>(null) }
             var showSearch by remember { mutableStateOf(false) }
@@ -210,9 +211,27 @@ fun CalendarApp() {
                             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = horizontalPadding)
                         ) {
                             if (selectedTab == 1) {
-                                TasksTab(tasks, settings.showCompletedTasks, onAdd = { tasks.add(TodoItem(System.currentTimeMillis(), it)); saveTasks() },
-                                    onToggle = { id -> val index = tasks.indexOfFirst { it.id == id }; if (index >= 0) tasks[index] = tasks[index].copy(done = !tasks[index].done); saveTasks() },
-                                    onDelete = { id -> tasks.removeAll { it.id == id }; saveTasks() })
+                                TasksTab(
+                                    tasks = tasks,
+                                    showCompleted = settings.showCompletedTasks,
+                                    onAdd = {
+                                        tasks.add(TodoItem(System.currentTimeMillis(), it))
+                                        saveTasks()
+                                        if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onToggle = { id ->
+                                        val index = tasks.indexOfFirst { it.id == id }
+                                        if (index >= 0) tasks[index] = tasks[index].copy(done = !tasks[index].done)
+                                        saveTasks()
+                                        if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onDelete = { id ->
+                                        val task = tasks.firstOrNull { it.id == id }
+                                        if (settings.confirmDelete && task != null) deleteTaskCandidate = task
+                                        else { tasks.removeAll { it.id == id }; saveTasks() }
+                                        if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    }
+                                )
                             } else if (selectedTab == 2) {
                                 StatisticsTab(events, tasks)
                             } else {
@@ -433,6 +452,23 @@ fun CalendarApp() {
                 }
             }
 
+            if (deleteTaskCandidate != null) {
+                val candidateTask = deleteTaskCandidate!!
+                AlertDialog(
+                    onDismissRequest = { deleteTaskCandidate = null },
+                    title = { Text("Удалить задачу?") },
+                    text = { Text("Удалить «" + candidateTask.title + "»?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            tasks.removeAll { it.id == candidateTask.id }
+                            saveTasks()
+                            deleteTaskCandidate = null
+                        }) { Text("Удалить") }
+                    },
+                    dismissButton = { TextButton(onClick = { deleteTaskCandidate = null }) { Text("Отмена") } }
+                )
+            }
+
             if (deleteCandidate != null) {
                 val candidate = deleteCandidate!!
                 AlertDialog(
@@ -442,6 +478,7 @@ fun CalendarApp() {
                     confirmButton = {
                         TextButton(onClick = {
                             eventRepository.deleteEvent(candidate.id)
+                            if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             deleteCandidate = null
                         }) { Text("Удалить") }
                     },
@@ -476,6 +513,7 @@ fun CalendarApp() {
                                 )
                                 if (editingEventId == null) eventRepository.addEvent(edited)
                                 else eventRepository.updateEvent(edited)
+                                if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                 editingEventId = null
                                 showAddDialog = false
                                 viewMode = CalendarViewMode.DAY
