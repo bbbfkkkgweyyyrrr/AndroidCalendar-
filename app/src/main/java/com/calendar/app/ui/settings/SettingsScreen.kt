@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -24,13 +25,10 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val nothingRed = Color(0xFFFF3B30)
+    val scheme = MaterialTheme.colorScheme
 
-    val nothingMode = settings.theme == "NOTHING"
-    val pageBackground = if (nothingMode) Color(0xFF080808) else Color.White
-    val textColor = if (nothingMode) Color.White else Color(0xFF171717)
-    val cardColor = if (nothingMode) Color(0xFF171717) else Color(0xFFF3F3F3)
-    val accent = if (nothingMode) nothingRed else Color(0xFF6750A4)
+    val nothing = settings.theme == "NOTHING"
+    val accent = if (nothing) Color.White else Color(settings.accentColor)
 
     fun update(change: CalendarSettings.() -> CalendarSettings) {
         scope.launch {
@@ -38,196 +36,129 @@ fun SettingsScreen(
         }
     }
 
-    @Composable
-    fun SectionTitle(text: String) {
-        Text(
-            text = text,
-            color = textColor,
-            fontSize = 17.sp,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 20.dp, bottom = 10.dp)
-        )
-    }
-
-    @Composable
-    fun ChoiceRow(
-        title: String,
-        options: List<Pair<String, String>>,
-        selected: String,
-        onSelect: (String) -> Unit
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(cardColor, RoundedCornerShape(18.dp))
-                .padding(14.dp)
-        ) {
-            Text(title, color = textColor)
-            Spacer(Modifier.height(10.dp))
-            options.forEach { option ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(option.first) }
-                        .padding(vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selected == option.first,
-                        onClick = { onSelect(option.first) },
-                        colors = RadioButtonDefaults.colors(
-                            selectedColor = accent
-                        )
-                    )
-                    Text(
-                        option.second,
-                        color = textColor,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun SliderSetting(
-        title: String,
-        value: Float,
-        range: ClosedFloatingPointRange<Float>,
-        valueText: String,
-        onChange: (Float) -> Unit
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(cardColor, RoundedCornerShape(18.dp))
-                .padding(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(title, color = textColor)
-                Text(valueText, color = accent)
-            }
-            Slider(
-                value = value,
-                onValueChange = onChange,
-                valueRange = range,
-                colors = SliderDefaults.colors(
-                    thumbColor = accent,
-                    activeTrackColor = accent
-                )
-            )
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(pageBackground)
+            .background(scheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 "‹",
-                color = textColor,
-                fontSize = 32.sp,
+                fontSize = 34.sp,
+                color = scheme.onBackground,
                 modifier = Modifier.clickable { onBack() }
             )
+            Spacer(Modifier.width(14.dp))
             Text(
-                "Настройки",
-                color = textColor,
+                if (nothing) "SETTINGS" else "Настройки",
                 fontSize = 25.sp,
-                modifier = Modifier.padding(start = 14.dp)
+                color = scheme.onBackground
             )
         }
 
-        SectionTitle("Внешний вид")
+        Spacer(Modifier.height(20.dp))
 
-        ChoiceRow(
-            "Тема приложения",
-            listOf(
+        SettingsHeader("ВНЕШНИЙ ВИД")
+
+        SettingsChoice(
+            title = "Тема приложения",
+            selected = settings.theme,
+            options = listOf(
                 "SYSTEM" to "Системная",
                 "LIGHT" to "Светлая",
                 "DARK" to "Тёмная",
                 "AMOLED" to "AMOLED",
                 "NOTHING" to "Nothing OS"
             ),
-            settings.theme
-        ) {
-            update { copy(theme = it) }
-        }
+            onSelect = { update { copy(theme = it) } }
+        )
 
-        if (nothingMode) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-                    .background(Color(0xFF171717), RoundedCornerShape(18.dp))
-                    .padding(16.dp)
+        if (nothing) {
+            Spacer(Modifier.height(12.dp))
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFF171717)
+                ),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("NOTHING", color = Color.White, fontSize = 23.sp)
-                Text(
-                    "MONOCHROME • RED ACCENT",
-                    color = nothingRed,
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Чёрный фон, белая типографика и красные акценты.",
-                    color = Color.LightGray
-                )
+                Column(Modifier.padding(18.dp)) {
+                    Text(
+                        "NOTHING",
+                        color = Color.White,
+                        fontSize = 27.sp
+                    )
+                    Text(
+                        "DOT MATRIX • MONOCHROME",
+                        color = Color.Gray,
+                        fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Чёрный фон. Белая типографика. " +
+                            "Сдержанные серые поверхности.",
+                        color = Color.LightGray
+                    )
+                }
             }
         }
 
-        SectionTitle("Цвет акцента")
+        SettingsHeader("ЦВЕТ АКЦЕНТА")
 
-        val accentColors = listOf(
+        val palette = listOf(
             0xFF6750A4.toInt(),
-            0xFFFF3B30.toInt(),
             0xFF2196F3.toInt(),
             0xFF4CAF50.toInt(),
             0xFFFF9800.toInt(),
             0xFFE91E63.toInt(),
             0xFF00BCD4.toInt(),
-            0xFF795548.toInt(),
+            0xFF9C27B0.toInt(),
             0xFF607D8B.toInt(),
-            0xFF9C27B0.toInt()
+            0xFFFF3B30.toInt(),
+            0xFFFFFFFF.toInt()
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(cardColor, RoundedCornerShape(18.dp))
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = scheme.surfaceVariant
+            ),
+            shape = RoundedCornerShape(18.dp)
         ) {
-            accentColors.forEach { color ->
-                val selected = settings.accentColor == color
-                Box(
-                    modifier = Modifier
-                        .size(27.dp)
-                        .background(Color(color), RoundedCornerShape(50))
-                        .clickable {
-                            update { copy(accentColor = color) }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (selected) {
-                        Text("✓", color = Color.White)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                palette.forEach { color ->
+                    Box(
+                        modifier = Modifier
+                            .size(27.dp)
+                            .background(Color(color), CircleShape)
+                            .clickable {
+                                update { copy(accentColor = color) }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (settings.accentColor == color) {
+                            Text(
+                                "✓",
+                                color = if (color == -1) Color.Black else Color.White
+                            )
+                        }
                     }
                 }
             }
         }
 
-        SectionTitle("Карточки")
+        SettingsHeader("КАРТОЧКИ")
 
-        SliderSetting(
+        SettingsSlider(
             "Прозрачность",
             settings.transparency,
             0.3f..1f,
@@ -236,8 +167,8 @@ fun SettingsScreen(
             update { copy(transparency = it) }
         }
 
-        SliderSetting(
-            "Скругление карточек",
+        SettingsSlider(
+            "Скругление",
             settings.cardRadius.toFloat(),
             0f..40f,
             "${settings.cardRadius} dp"
@@ -245,119 +176,107 @@ fun SettingsScreen(
             update { copy(cardRadius = it.toInt()) }
         }
 
-        ChoiceRow(
+        SettingsChoice(
             "Размер карточек",
+            settings.cardSize,
             listOf(
                 "COMPACT" to "Компактный",
                 "NORMAL" to "Обычный",
                 "LARGE" to "Большой"
-            ),
-            settings.cardSize
+            )
         ) {
             update { copy(cardSize = it) }
         }
 
-        SectionTitle("Календарная сетка")
+        SettingsHeader("КАЛЕНДАРЬ")
 
-        ChoiceRow(
+        SettingsChoice(
             "Стиль сетки",
+            settings.gridStyle,
             listOf(
                 "MODERN" to "Современный",
                 "MINIMAL" to "Минималистичный",
                 "ROUNDED" to "Скруглённый"
-            ),
-            settings.gridStyle
+            )
         ) {
             update { copy(gridStyle = it) }
         }
 
-        ChoiceRow(
+        SettingsChoice(
             "Первый день недели",
+            settings.firstDayOfWeek,
             listOf(
                 "MONDAY" to "Понедельник",
                 "SUNDAY" to "Воскресенье",
                 "SATURDAY" to "Суббота"
-            ),
-            settings.firstDayOfWeek
+            )
         ) {
             update { copy(firstDayOfWeek = it) }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        SettingsSwitch(
+            "Показывать выходные",
+            settings.showWeekends
         ) {
-            Text(
-                "Показывать выходные",
-                color = textColor,
-                modifier = Modifier.weight(1f)
-            )
-            Switch(
-                checked = settings.showWeekends,
-                onCheckedChange = {
-                    update { copy(showWeekends = it) }
-                }
-            )
+            update { copy(showWeekends = it) }
         }
 
-        SectionTitle("Навигация")
+        SettingsHeader("НАВИГАЦИЯ")
 
-        ChoiceRow(
-            "Стиль нижней панели",
+        SettingsChoice(
+            "Стиль панели",
+            settings.navigationStyle,
             listOf(
                 "PILL" to "Пилюля",
                 "BAR" to "Панель",
                 "MINIMAL" to "Минимальная"
-            ),
-            settings.navigationStyle
+            )
         ) {
             update { copy(navigationStyle = it) }
         }
 
-        ChoiceRow(
+        SettingsChoice(
             "Плотность интерфейса",
+            settings.density,
             listOf(
                 "COMPACT" to "Компактная",
                 "NORMAL" to "Обычная",
                 "COMFORTABLE" to "Свободная"
-            ),
-            settings.density
+            )
         ) {
             update { copy(density = it) }
         }
 
-        SectionTitle("Кнопка добавления")
+        SettingsHeader("КНОПКА ДОБАВЛЕНИЯ")
 
-        ChoiceRow(
+        SettingsChoice(
             "Размер FAB",
+            settings.fabSize,
             listOf(
                 "SMALL" to "Маленький",
                 "NORMAL" to "Обычный",
                 "LARGE" to "Большой"
-            ),
-            settings.fabSize
+            )
         ) {
             update { copy(fabSize = it) }
         }
 
-        SectionTitle("Анимации")
+        SettingsHeader("АНИМАЦИИ")
 
-        ChoiceRow(
+        SettingsChoice(
             "Стиль анимации",
+            settings.animationStyle,
             listOf(
                 "SPRING" to "Пружина",
                 "SMOOTH" to "Плавная",
-                "NONE" to "Без анимации"
-            ),
-            settings.animationStyle
+                "NONE" to "Отключена"
+            )
         ) {
             update { copy(animationStyle = it) }
         }
 
-        SliderSetting(
-            "Скорость анимации",
+        SettingsSlider(
+            "Скорость",
             settings.animationSpeed,
             0.5f..2f,
             "${settings.animationSpeed}x"
@@ -365,20 +284,20 @@ fun SettingsScreen(
             update { copy(animationSpeed = it) }
         }
 
-        SectionTitle("Время")
+        SettingsHeader("ФОРМАТ ВРЕМЕНИ")
 
-        ChoiceRow(
-            "Формат времени",
+        SettingsChoice(
+            "Отображение времени",
+            settings.timeFormat,
             listOf(
                 "24H" to "24 часа",
                 "12H" to "12 часов"
-            ),
-            settings.timeFormat
+            )
         ) {
             update { copy(timeFormat = it) }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
 
         OutlinedButton(
             onClick = {
@@ -390,5 +309,122 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+@Composable
+private fun SettingsHeader(text: String) {
+    Text(
+        text,
+        color = MaterialTheme.colorScheme.primary,
+        fontSize = 12.sp,
+        letterSpacing = 1.5.sp,
+        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp)
+    )
+}
+
+@Composable
+private fun SettingsChoice(
+    title: String,
+    selected: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 9.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 15.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            options.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(option.first) }
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = selected == option.first,
+                        onClick = { onSelect(option.first) }
+                    )
+                    Text(
+                        option.second,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSlider(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onChange: (Float) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 9.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(title, color = MaterialTheme.colorScheme.onSurface)
+                Text(valueText, color = MaterialTheme.colorScheme.primary)
+            }
+
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                valueRange = range
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitch(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange
+        )
     }
 } 
