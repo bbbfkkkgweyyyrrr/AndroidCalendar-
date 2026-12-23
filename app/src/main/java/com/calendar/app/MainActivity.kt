@@ -625,7 +625,7 @@ private fun MonthCalendar(
     onSelectDate: (LocalDate) -> Unit,
     onMonthSwipe: (Int) -> Unit
 ) {
-    var verticalDrag by remember { mutableFloatStateOf(0f) }
+    val verticalDrag = remember { floatArrayOf(0f) }
     val start = when (firstDayOfWeek) { "SUNDAY" -> 7; "SATURDAY" -> 6; else -> 1 }
     val labels = remember(firstDayOfWeek, locale) {
         (0..6).map { offset ->
@@ -656,14 +656,14 @@ private fun MonthCalendar(
             detectVerticalDragGestures(
                 onDragEnd = {
                     when {
-                        verticalDrag > 55f -> onMonthSwipe(-1)
-                        verticalDrag < -55f -> onMonthSwipe(1)
+                        verticalDrag[0] > 55f -> onMonthSwipe(-1)
+                        verticalDrag[0] < -55f -> onMonthSwipe(1)
                     }
-                    verticalDrag = 0f
+                    verticalDrag[0] = 0f
                 },
                 onDragCancel = { verticalDrag = 0f },
                 onVerticalDrag = { change, dragAmount ->
-                    verticalDrag += dragAmount
+                    verticalDrag[0] += dragAmount
                     change.consume()
                 }
             )
