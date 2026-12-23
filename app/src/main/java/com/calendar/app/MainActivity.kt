@@ -681,8 +681,8 @@ private fun EventCard(
                 if (showCategory) Text(event.category, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
             }
-            TextButton(onClick = onEdit) { Text(translateUiText("Изменить", AppLanguage.fromName(settings.language))) }
-            TextButton(onClick = onDuplicate) { Text(translateUiText("Копия", AppLanguage.fromName(settings.language))) }
+            TextButton(onClick = onEdit) { Text(translateUiText("Изменить", AppLanguage.fromName(language))) }
+            TextButton(onClick = onDuplicate) { Text(translateUiText("Копия", AppLanguage.fromName(language))) }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Удалить") }
         }
     }
