@@ -87,6 +87,7 @@ fun CalendarApp() {
             val strings = LocalAppStrings.current
             var showSettings by remember { mutableStateOf(false) }
             var showAddDialog by remember { mutableStateOf(false) }
+            var editingEventId by remember { mutableStateOf<Int?>(null) }
             var showSearch by remember { mutableStateOf(false) }
             var showDatePicker by remember { mutableStateOf(false) }
             var searchQuery by remember { mutableStateOf("") }
@@ -154,6 +155,7 @@ fun CalendarApp() {
                         floatingActionButton = {
                             ExtendedFloatingActionButton(
                                 onClick = {
+                                    editingEventId = null
                                     title = ""
                                     time = "12:00"
                                     description = ""
@@ -326,7 +328,21 @@ fun CalendarApp() {
                                             event = event,
                                             locale = locale,
                                             timeFormat = settings.timeFormat,
-                                            onDelete = { eventRepository.deleteEvent(event.id) }
+                                            onDelete = { eventRepository.deleteEvent(event.id) },
+                                            onEdit = {
+                                                editingEventId = event.id
+                                                title = event.title
+                                                time = event.time
+                                                description = event.description
+                                                category = event.category
+                                                selectedDate = event.date
+                                                month = YearMonth.from(event.date)
+                                                showAddDialog = true
+                                            },
+                                            onDuplicate = {
+                                                eventRepository.addEvent(event.copy(id = (events.maxOfOrNull { it.id } ?: 0) + 1))
+                                                Toast.makeText(context, "Событие скопировано", Toast.LENGTH_SHORT).show()
+                                            }
                                         )
                                     }
                                 }
@@ -339,7 +355,7 @@ fun CalendarApp() {
             if (showAddDialog) {
                 AlertDialog(
                     onDismissRequest = { showAddDialog = false },
-                    title = { Text(strings.newEvent) },
+                    title = { Text(if (editingEventId == null) strings.newEvent else "Редактировать событие") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(title, { title = it }, label = { Text("Название") }, singleLine = true)
@@ -353,16 +369,17 @@ fun CalendarApp() {
                         TextButton(
                             enabled = title.isNotBlank() && Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$").matches(time),
                             onClick = {
-                                eventRepository.addEvent(
-                                    CalendarEvent(
-                                        id = (events.maxOfOrNull { it.id } ?: 0) + 1,
-                                        title = title.trim(),
-                                        date = selectedDate,
-                                        time = time,
-                                        description = description.trim(),
-                                        category = category.trim().ifBlank { "Личное" }
-                                    )
+                                val edited = CalendarEvent(
+                                    id = editingEventId ?: ((events.maxOfOrNull { it.id } ?: 0) + 1),
+                                    title = title.trim(),
+                                    date = selectedDate,
+                                    time = time,
+                                    description = description.trim(),
+                                    category = category.trim().ifBlank { "Личное" }
                                 )
+                                if (editingEventId == null) eventRepository.addEvent(edited)
+                                else eventRepository.updateEvent(edited)
+                                editingEventId = null
                                 showAddDialog = false
                                 viewMode = CalendarViewMode.DAY
                             }
@@ -468,7 +485,9 @@ private fun EventCard(
     event: CalendarEvent,
     locale: Locale,
     timeFormat: String,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit
 ) {
     val displayTime = remember(event.time, timeFormat) {
         try {
@@ -484,7 +503,7 @@ private fun EventCard(
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(displayTime, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                Text(event.title, style = MaterialTheme.typography.titleMedium)
+                Text(event.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clickable(onClick = onEdit))
                 Text(event.date.format(DateTimeFormatter.ofPattern("d MMM", locale)),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (event.description.isNotBlank()) Text(event.description,
@@ -492,6 +511,8 @@ private fun EventCard(
                 Text(event.category, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
             }
+            TextButton(onClick = onEdit) { Text("Изменить") }
+            TextButton(onClick = onDuplicate) { Text("Копия") }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Удалить") }
         }
     }
