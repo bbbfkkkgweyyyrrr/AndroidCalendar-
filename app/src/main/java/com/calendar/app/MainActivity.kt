@@ -97,6 +97,8 @@ fun CalendarApp() {
             } }
             fun saveTasks() { val array = JSONArray(); tasks.forEach { task -> array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done)) }; taskPreferences.edit().putString("items", array.toString()).apply() }
             var showAddDialog by remember { mutableStateOf(false) }
+            var deleteCandidate by remember { mutableStateOf<CalendarEvent?>(null) }
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
             var editingEventId by remember { mutableStateOf<Int?>(null) }
             var showSearch by remember { mutableStateOf(false) }
             var showDatePicker by remember { mutableStateOf(false) }
@@ -104,7 +106,7 @@ fun CalendarApp() {
             var title by remember { mutableStateOf("") }
             var time by remember { mutableStateOf("12:00") }
             var description by remember { mutableStateOf("") }
-            var category by remember { mutableStateOf("Личное") }
+            var category by remember { mutableStateOf(settings.defaultCategory) }
             var month by remember { mutableStateOf(YearMonth.now()) }
             var selectedDate by remember { mutableStateOf(LocalDate.now()) }
             var viewMode by remember(settings.defaultView) { mutableStateOf(when (settings.defaultView) { "WEEK" -> CalendarViewMode.WEEK; "DAY" -> CalendarViewMode.DAY; "AGENDA" -> CalendarViewMode.AGENDA; else -> CalendarViewMode.MONTH }) }
@@ -174,7 +176,7 @@ fun CalendarApp() {
                                     title = ""
                                     time = "12:00"
                                     description = ""
-                                    category = "Личное"
+                                    category = settings.defaultCategory
                                     showAddDialog = true
                                 },
                                 icon = { Icon(Icons.Default.Add, null) },
@@ -353,7 +355,11 @@ fun CalendarApp() {
                                             timeFormat = settings.timeFormat,
                                             showDescription = settings.showEventDescriptions,
                                             showCategory = settings.showEventCategories,
-                                            onDelete = { eventRepository.deleteEvent(event.id) },
+                                            onDelete = {
+                                                if (settings.confirmDelete) deleteCandidate = event
+                                                else eventRepository.deleteEvent(event.id)
+                                                if (settings.hapticFeedback) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                            },
                                             onEdit = {
                                                 editingEventId = event.id
                                                 title = event.title
@@ -376,6 +382,22 @@ fun CalendarApp() {
                         }
                     }
                 }
+            }
+
+            if (deleteCandidate != null) {
+                val candidate = deleteCandidate!!
+                AlertDialog(
+                    onDismissRequest = { deleteCandidate = null },
+                    title = { Text("Удалить событие?") },
+                    text = { Text("Вы действительно хотите удалить выбранное событие?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            eventRepository.deleteEvent(candidate.id)
+                            deleteCandidate = null
+                        }) { Text("Удалить") }
+                    },
+                    dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text("Отмена") } }
+                )
             }
 
             if (showAddDialog) {
@@ -401,7 +423,7 @@ fun CalendarApp() {
                                     date = selectedDate,
                                     time = time,
                                     description = description.trim(),
-                                    category = category.trim().ifBlank { "Личное" }
+                                    category = category.trim().ifBlank { settings.defaultCategory }
                                 )
                                 if (editingEventId == null) eventRepository.addEvent(edited)
                                 else eventRepository.updateEvent(edited)
