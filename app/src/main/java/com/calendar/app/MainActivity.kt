@@ -703,36 +703,112 @@ private fun TasksTab(
     onDelete: (Long) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
-        Text(translateUiText("Список дел", AppLanguage.fromName(language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("${tasks.count { !it.done }} осталось · ${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Новая задача") })
-            Button(enabled = draft.isNotBlank(), onClick = { onAdd(draft.trim()); draft = "" }) { Text("Добавить") }
-        }
-        Spacer(Modifier.height(12.dp))
-        if (tasks.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Задач пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(when (density) { "COMPACT" -> 4.dp; "COMFORTABLE" -> 12.dp; else -> 8.dp }),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(tasks.filter { showCompleted || !it.done }, key = { it.id }) { task ->
-                Card(
-                    shape = RoundedCornerShape(cardRadius.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = transparency.coerceIn(0.3f, 1f)))
+    val visibleTasks = tasks.filter { showCompleted || !it.done }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(
+            when (density) {
+                "COMPACT" -> 4.dp
+                "COMFORTABLE" -> 12.dp
+                else -> 8.dp
+            }
+        ),
+        contentPadding = PaddingValues(bottom = 32.dp)
+    ) {
+        item(key = "tasks_header") {
+            Column {
+                Text(
+                    translateUiText("Список дел", AppLanguage.fromName(language)),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "${tasks.count { !it.done }} осталось · ${tasks.count { it.done }} выполнено",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = when (cardSize) { "COMPACT" -> 3.dp; "LARGE" -> 12.dp; else -> 6.dp }), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = task.done, onCheckedChange = { onToggle(task.id) })
-                        Text(task.title, modifier = Modifier.weight(1f), color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                        IconButton(onClick = { onDelete(task.id) }) { Icon(Icons.Default.DeleteOutline, "Удалить задачу") }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("Новая задача") }
+                    )
+                    Button(
+                        enabled = draft.isNotBlank(),
+                        onClick = {
+                            onAdd(draft.trim())
+                            draft = ""
+                        }
+                    ) {
+                        Text("Добавить")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        if (visibleTasks.isEmpty()) {
+            item(key = "tasks_empty") {
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (tasks.isEmpty()) "Задач пока нет" else "Нет активных задач",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            items(visibleTasks, key = { it.id }) { task ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(cardRadius.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(
+                            alpha = transparency.coerceIn(0.3f, 1f)
+                        )
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(
+                            horizontal = 12.dp,
+                            vertical = when (cardSize) {
+                                "COMPACT" -> 3.dp
+                                "LARGE" -> 12.dp
+                                else -> 6.dp
+                            }
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = task.done,
+                            onCheckedChange = { onToggle(task.id) }
+                        )
+                        Text(
+                            task.title,
+                            modifier = Modifier.weight(1f),
+                            color = if (task.done) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                        IconButton(onClick = { onDelete(task.id) }) {
+                            Icon(Icons.Default.DeleteOutline, "Удалить задачу")
+                        }
                     }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>, settings: CalendarSettings) {
     val today = LocalDate.now()
