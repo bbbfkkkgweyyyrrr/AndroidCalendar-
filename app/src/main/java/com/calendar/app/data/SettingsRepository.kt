@@ -29,7 +29,11 @@ data class CalendarSettings(
     val timeFormat: String = "24H",
     val firstDayOfWeek: String = "MONDAY",
     val showWeekends: Boolean = true,
-    val language: String = "SYSTEM"
+    val language: String = "SYSTEM",
+    val showEventDescriptions: Boolean = true,
+    val showEventCategories: Boolean = true,
+    val hidePastEvents: Boolean = false,
+    val defaultView: String = "MONTH"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -50,6 +54,10 @@ class SettingsRepository(private val context: Context) {
         val firstDayOfWeek = stringPreferencesKey("first_day_of_week")
         val showWeekends = booleanPreferencesKey("show_weekends")
         val language = stringPreferencesKey("language")
+        val showEventDescriptions = booleanPreferencesKey("show_event_descriptions")
+        val showEventCategories = booleanPreferencesKey("show_event_categories")
+        val hidePastEvents = booleanPreferencesKey("hide_past_events")
+        val defaultView = stringPreferencesKey("default_view")
     }
 
     val settings: Flow<CalendarSettings> =
@@ -70,7 +78,11 @@ class SettingsRepository(private val context: Context) {
                 timeFormat = preferences[Keys.timeFormat] ?: "24H",
                 firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
                 showWeekends = preferences[Keys.showWeekends] ?: true,
-                language = preferences[Keys.language] ?: "SYSTEM"
+                language = preferences[Keys.language] ?: "SYSTEM",
+                showEventDescriptions = preferences[Keys.showEventDescriptions] ?: true,
+                showEventCategories = preferences[Keys.showEventCategories] ?: true,
+                hidePastEvents = preferences[Keys.hidePastEvents] ?: false,
+                defaultView = preferences[Keys.defaultView] ?: "MONTH"
             )
         }
 
@@ -94,7 +106,11 @@ class SettingsRepository(private val context: Context) {
                 timeFormat = preferences[Keys.timeFormat] ?: "24H",
                 firstDayOfWeek = preferences[Keys.firstDayOfWeek] ?: "MONDAY",
                 showWeekends = preferences[Keys.showWeekends] ?: true,
-                language = preferences[Keys.language] ?: "SYSTEM"
+                language = preferences[Keys.language] ?: "SYSTEM",
+                showEventDescriptions = preferences[Keys.showEventDescriptions] ?: true,
+                showEventCategories = preferences[Keys.showEventCategories] ?: true,
+                hidePastEvents = preferences[Keys.hidePastEvents] ?: false,
+                defaultView = preferences[Keys.defaultView] ?: "MONTH"
             )
 
             val updated = transform(current)
@@ -117,6 +133,10 @@ class SettingsRepository(private val context: Context) {
             preferences[Keys.firstDayOfWeek] = updated.firstDayOfWeek
             preferences[Keys.showWeekends] = updated.showWeekends
             preferences[Keys.language] = updated.language
+            preferences[Keys.showEventDescriptions] = updated.showEventDescriptions
+            preferences[Keys.showEventCategories] = updated.showEventCategories
+            preferences[Keys.hidePastEvents] = updated.hidePastEvents
+            preferences[Keys.defaultView] = updated.defaultView
         }
     }
 
