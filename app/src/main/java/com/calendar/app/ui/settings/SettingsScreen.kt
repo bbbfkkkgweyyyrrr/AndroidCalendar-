@@ -8,6 +8,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,12 +138,16 @@ fun SettingsScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(scheme.background)
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp)
+            .padding(start = 18.dp, end = 18.dp, top = 88.dp, bottom = 12.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -495,6 +501,22 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(30.dp))
+    }
+
+    IconButton(
+        onClick = onBack,
+        modifier = Modifier
+            .align(Alignment.TopEnd)
+            .statusBarsPadding()
+            .padding(top = 20.dp, end = 18.dp)
+            .size(48.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = settingText("Закрыть настройки", settings.language),
+            tint = scheme.onBackground
+        )
+    }
     }
 }
 
