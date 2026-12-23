@@ -1,6 +1,8 @@
 package com.calendar.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
@@ -95,6 +97,8 @@ fun CalendarApp() {
             var month by remember { mutableStateOf(YearMonth.now()) }
             var selectedDate by remember { mutableStateOf(LocalDate.now()) }
             var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
+            var sortByTitle by remember { mutableStateOf(false) }
+            var quickFilter by remember { mutableStateOf("ALL") }
 
             val locale = AppLanguage.fromName(settings.language).toLocale()
             val duration = (300 / settings.animationSpeed).toInt().coerceIn(80, 900)
@@ -206,7 +210,13 @@ fun CalendarApp() {
                                 }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
                             }
 
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(selected = quickFilter == "ALL", onClick = { quickFilter = "ALL" }, label = { Text("Все") })
+                FilterChip(selected = quickFilter == "TODAY", onClick = { quickFilter = "TODAY"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.DAY }, label = { Text("Сегодня") })
+                FilterChip(selected = quickFilter == "TOMORROW", onClick = { quickFilter = "TOMORROW"; selectedDate = LocalDate.now().plusDays(1); viewMode = CalendarViewMode.DAY }, label = { Text("Завтра") })
+                FilterChip(selected = quickFilter == "WEEK", onClick = { quickFilter = "WEEK"; selectedDate = LocalDate.now(); viewMode = CalendarViewMode.WEEK }, label = { Text("7 дней") })
+            }
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 CalendarViewMode.entries.forEachIndexed { index, mode ->
                                     SegmentedButton(
                                         selected = viewMode == mode,
@@ -242,11 +252,25 @@ fun CalendarApp() {
                                 CalendarViewMode.MONTH -> month.atEndOfMonth()
                                 CalendarViewMode.AGENDA -> LocalDate.now().plusDays(365)
                             }
-                            val visibleEvents = events.filter { event ->
-                                event.date >= rangeStart && event.date <= rangeEnd &&
+                            val filterStart = when (quickFilter) {
+                "TODAY" -> LocalDate.now()
+                "TOMORROW" -> LocalDate.now().plusDays(1)
+                "WEEK" -> LocalDate.now()
+                else -> rangeStart
+            }
+            val filterEnd = when (quickFilter) {
+                "TODAY", "TOMORROW" -> filterStart
+                "WEEK" -> filterStart.plusDays(6)
+                else -> rangeEnd
+            }
+            val visibleEvents = events.filter { event ->
+                                event.date >= filterStart && event.date <= filterEnd &&
                                     (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
                                         event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
-                            }.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+                            }.let { list ->
+                if (sortByTitle) list.sortedBy { it.title.lowercase(locale) }
+                else list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+            }
 
                             if (viewMode == CalendarViewMode.MONTH) {
                                 Spacer(Modifier.height(12.dp))
@@ -256,6 +280,24 @@ fun CalendarApp() {
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = { sortByTitle = !sortByTitle }) {
+                                    Text(if (sortByTitle) "По названию" else "По времени")
+                                }
+                                TextButton(onClick = {
+                                    val shareText = visibleEvents.joinToString("\n") { "${it.date} ${it.time} — ${it.title}" }
+                                    if (shareText.isBlank()) Toast.makeText(context, "Нет событий", Toast.LENGTH_SHORT).show()
+                                    else {
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Расписание")
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        context.startActivity(Intent.createChooser(sendIntent, "Поделиться расписанием"))
+                                    }
+                                }) { Text("Поделиться") }
+                                TextButton(onClick = { quickFilter = "ALL"; searchQuery = "" }) { Text("Сбросить фильтры") }
                             }
                             if (visibleEvents.isEmpty()) {
                                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
