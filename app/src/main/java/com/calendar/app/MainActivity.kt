@@ -209,7 +209,7 @@ fun CalendarApp() {
                                 val openEditor = {
                                     editingEventId = null
                                     title = ""
-                                    time = settings.defaultEventTime
+                                    time = settings.defaultEventTime.takeIf { Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$").matches(it) } ?: "09:00"
                                     description = ""
                                     category = settings.defaultCategory
                                     showAddDialog = true
@@ -435,7 +435,7 @@ fun CalendarApp() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         TextButton(onClick = {
-                                            title = ""; time = settings.defaultEventTime; description = ""; category = settings.defaultCategory
+                                            title = ""; time = settings.defaultEventTime.takeIf { Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$").matches(it) } ?: "09:00"; description = ""; category = settings.defaultCategory
                                             showAddDialog = true
                                         }) { Text(translateUiText("Добавить событие", AppLanguage.fromName(settings.language))) }
                                     }
