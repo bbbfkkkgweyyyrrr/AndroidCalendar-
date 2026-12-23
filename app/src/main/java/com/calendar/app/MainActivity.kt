@@ -107,7 +107,7 @@ fun CalendarApp() {
             var category by remember { mutableStateOf("Личное") }
             var month by remember { mutableStateOf(YearMonth.now()) }
             var selectedDate by remember { mutableStateOf(LocalDate.now()) }
-            var viewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
+            var viewMode by remember(settings.defaultView) { mutableStateOf(when (settings.defaultView) { "WEEK" -> CalendarViewMode.WEEK; "DAY" -> CalendarViewMode.DAY; "AGENDA" -> CalendarViewMode.AGENDA; else -> CalendarViewMode.MONTH }) }
             var sortByTitle by remember { mutableStateOf(false) }
             var quickFilter by remember { mutableStateOf("ALL") }
 
@@ -289,6 +289,7 @@ fun CalendarApp() {
             }
             val visibleEvents = events.filter { event ->
                                 event.date >= filterStart && event.date <= filterEnd &&
+                                    (!settings.hidePastEvents || event.date >= LocalDate.now()) &&
                                     (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
                                         event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
                             }.let { list ->
@@ -350,6 +351,8 @@ fun CalendarApp() {
                                             event = event,
                                             locale = locale,
                                             timeFormat = settings.timeFormat,
+                                            showDescription = settings.showEventDescriptions,
+                                            showCategory = settings.showEventCategories,
                                             onDelete = { eventRepository.deleteEvent(event.id) },
                                             onEdit = {
                                                 editingEventId = event.id
@@ -508,6 +511,8 @@ private fun EventCard(
     event: CalendarEvent,
     locale: Locale,
     timeFormat: String,
+    showDescription: Boolean,
+    showCategory: Boolean,
     onDelete: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit
@@ -529,9 +534,9 @@ private fun EventCard(
                 Text(event.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clickable(onClick = onEdit))
                 Text(event.date.format(DateTimeFormatter.ofPattern("d MMM", locale)),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (event.description.isNotBlank()) Text(event.description,
+                if (showDescription && event.description.isNotBlank()) Text(event.description,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(event.category, style = MaterialTheme.typography.labelSmall,
+                if (showCategory) Text(event.category, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary)
             }
             TextButton(onClick = onEdit) { Text("Изменить") }
