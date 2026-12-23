@@ -32,70 +32,84 @@ fun CalendarTheme(
     val dark = when (mode) {
         CalendarThemeMode.SYSTEM -> systemDark
         CalendarThemeMode.LIGHT -> false
-        CalendarThemeMode.DARK,
-        CalendarThemeMode.AMOLED,
-        CalendarThemeMode.NOTHING -> true
+        else -> true
     }
 
-    val nothingColors = darkColorScheme(
-        primary = Color(0xFFFF3B30),
-        onPrimary = Color.White,
-        secondary = Color(0xFFBDBDBD),
-        onSecondary = Color.Black,
-        tertiary = Color(0xFFFF6258),
-        background = Color(0xFF080808),
-        onBackground = Color.White,
-        surface = Color(0xFF111111),
-        onSurface = Color.White,
-        surfaceVariant = Color(0xFF242424),
-        onSurfaceVariant = Color(0xFFE0E0E0),
-        outline = Color(0xFF555555)
-    )
+    val colors = when (mode) {
 
-    val colors = when {
-        mode == CalendarThemeMode.NOTHING -> nothingColors
+        CalendarThemeMode.NOTHING -> darkColorScheme(
+            primary = Color(0xFFF2F2F2),
+            onPrimary = Color(0xFF111111),
+            primaryContainer = Color(0xFF303030),
+            onPrimaryContainer = Color.White,
 
-        useDynamicColor &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            mode == CalendarThemeMode.SYSTEM -> {
-            if (dark) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
-        }
+            secondary = Color(0xFFBDBDBD),
+            onSecondary = Color(0xFF111111),
+            secondaryContainer = Color(0xFF292929),
+            onSecondaryContainer = Color.White,
 
-        mode == CalendarThemeMode.AMOLED -> darkColorScheme(
-            primary = seedColor,
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceVariant = Color(0xFF202020)
+            tertiary = Color(0xFFE0E0E0),
+            onTertiary = Color(0xFF111111),
+
+            background = Color(0xFF080808),
+            onBackground = Color(0xFFF5F5F5),
+
+            surface = Color(0xFF111111),
+            onSurface = Color(0xFFF5F5F5),
+
+            surfaceVariant = Color(0xFF242424),
+            onSurfaceVariant = Color(0xFFBDBDBD),
+
+            outline = Color(0xFF555555),
+            outlineVariant = Color(0xFF333333),
+
+            error = Color(0xFFFF5A52),
+            onError = Color.Black
         )
 
-        dark -> {
-            val p = generateCalendarPalette(seedColor, true)
-            darkColorScheme(
-                primary = p.primary,
-                secondary = p.secondary,
-                tertiary = p.tertiary,
-                background = p.background,
-                surface = p.surface,
-                surfaceVariant = p.surfaceVariant,
-                onBackground = p.onBackground,
-                onSurface = p.onSurface
-            )
+        CalendarThemeMode.AMOLED -> darkColorScheme(
+            primary = seedColor,
+            onPrimary = Color.Black,
+            primaryContainer = Color(0xFF252525),
+            onPrimaryContainer = Color.White,
+            secondary = Color(0xFFBDBDBD),
+            tertiary = Color(0xFF999999),
+            background = Color.Black,
+            onBackground = Color.White,
+            surface = Color.Black,
+            onSurface = Color.White,
+            surfaceVariant = Color(0xFF171717),
+            onSurfaceVariant = Color.LightGray
+        )
+
+        CalendarThemeMode.SYSTEM -> {
+            if (useDynamicColor &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ) {
+                if (dark) dynamicDarkColorScheme(context)
+                else dynamicLightColorScheme(context)
+            } else {
+                if (dark) {
+                    darkColorScheme(primary = seedColor)
+                } else {
+                    lightColorScheme(primary = seedColor)
+                }
+            }
         }
 
-        else -> {
-            val p = generateCalendarPalette(seedColor, false)
-            lightColorScheme(
-                primary = p.primary,
-                secondary = p.secondary,
-                tertiary = p.tertiary,
-                background = p.background,
-                surface = p.surface,
-                surfaceVariant = p.surfaceVariant,
-                onBackground = p.onBackground,
-                onSurface = p.onSurface
-            )
-        }
+        CalendarThemeMode.DARK -> darkColorScheme(
+            primary = seedColor,
+            background = Color(0xFF121212),
+            surface = Color(0xFF1C1B1F),
+            surfaceVariant = Color(0xFF29282D)
+        )
+
+        CalendarThemeMode.LIGHT -> lightColorScheme(
+            primary = seedColor,
+            background = Color(0xFFFFFBFE),
+            surface = Color.White,
+            surfaceVariant = Color(0xFFF0EDF4)
+        )
     }
 
     MaterialTheme(
