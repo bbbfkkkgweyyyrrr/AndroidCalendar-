@@ -185,10 +185,10 @@ fun CalendarApp() {
                                 containerColor = if (settings.navigationStyle == "BAR") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
                                 tonalElevation = if (settings.navigationStyle == "BAR") 3.dp else 0.dp
                             ) {
-                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text("Календарь") }))
-                                NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text("Задачи") }))
-                                NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text("Статистика") }))
-                                NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text("Настройки") }))
+                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text("Календарь") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text("Задачи") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text("Статистика") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text("Настройки") }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
                             }
                         },
                         floatingActionButton = {
@@ -216,6 +216,10 @@ fun CalendarApp() {
                                 TasksTab(
                                     tasks = tasks,
                                     showCompleted = settings.showCompletedTasks,
+                                    cardRadius = settings.cardRadius,
+                                    transparency = settings.transparency,
+                                    cardSize = settings.cardSize,
+                                    density = settings.density,
                                     onAdd = {
                                         tasks.add(TodoItem(System.currentTimeMillis(), it))
                                         saveTasks()
@@ -235,7 +239,7 @@ fun CalendarApp() {
                                     }
                                 )
                             } else if (selectedTab == 2) {
-                                StatisticsTab(events, tasks)
+                                StatisticsTab(events, tasks, settings)
                             } else {
                             if (showSearch) {
                                 OutlinedTextField(
@@ -682,7 +686,17 @@ private fun EventCard(
 
 
 @Composable
-private fun TasksTab(tasks: List<TodoItem>, showCompleted: Boolean, onAdd: (String) -> Unit, onToggle: (Long) -> Unit, onDelete: (Long) -> Unit) {
+private fun TasksTab(
+    tasks: List<TodoItem>,
+    showCompleted: Boolean,
+    cardRadius: Int,
+    transparency: Float,
+    cardSize: String,
+    density: String,
+    onAdd: (String) -> Unit,
+    onToggle: (Long) -> Unit,
+    onDelete: (Long) -> Unit
+) {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
         Text("Список дел", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -694,10 +708,16 @@ private fun TasksTab(tasks: List<TodoItem>, showCompleted: Boolean, onAdd: (Stri
         }
         Spacer(Modifier.height(12.dp))
         if (tasks.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Задач пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        else LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(when (density) { "COMPACT" -> 4.dp; "COMFORTABLE" -> 12.dp; else -> 8.dp }),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
             items(tasks.filter { showCompleted || !it.done }, key = { it.id }) { task ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(
+                    shape = RoundedCornerShape(cardRadius.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = transparency.coerceIn(0.3f, 1f)))
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = when (cardSize) { "COMPACT" -> 3.dp; "LARGE" -> 12.dp; else -> 6.dp }), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = task.done, onCheckedChange = { onToggle(task.id) })
                         Text(task.title, modifier = Modifier.weight(1f), color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         IconButton(onClick = { onDelete(task.id) }) { Icon(Icons.Default.DeleteOutline, "Удалить задачу") }
@@ -709,7 +729,7 @@ private fun TasksTab(tasks: List<TodoItem>, showCompleted: Boolean, onAdd: (Stri
 }
 
 @Composable
-private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>) {
+private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>, settings: CalendarSettings) {
     val today = LocalDate.now()
     val todayCount = events.count { it.date == today }
     val upcoming = events.count { it.date >= today }
@@ -719,13 +739,13 @@ private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>) {
         Text("Сводка по календарю", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Сегодня", todayCount.toString(), Modifier.weight(1f))
-            MetricCard("Предстоит", upcoming.toString(), Modifier.weight(1f))
+            MetricCard("Сегодня", todayCount.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard("Предстоит", upcoming.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricCard("Всего событий", events.size.toString(), Modifier.weight(1f))
-            MetricCard("Задачи", "${tasks.count { it.done }}/${tasks.size}", Modifier.weight(1f))
+            MetricCard("Всего событий", events.size.toString(), Modifier.weight(1f), settings.cardRadius, settings.transparency)
+            MetricCard("Задачи", "${tasks.count { it.done }}/${tasks.size}", Modifier.weight(1f), settings.cardRadius, settings.transparency)
         }
         Spacer(Modifier.height(20.dp))
         Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -742,8 +762,12 @@ private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>) {
 }
 
 @Composable
-private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier, cardRadius: Int, transparency: Float) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(cardRadius.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = transparency.coerceIn(0.3f, 1f)))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
