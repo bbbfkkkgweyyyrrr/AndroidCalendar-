@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.sp
 import com.calendar.app.data.CalendarSettings
 import com.calendar.app.data.SettingsRepository
 import kotlinx.coroutines.launch
-import com.calendar.app.ui.localization.AppLanguage
 
 @Composable
 fun SettingsScreen(
@@ -29,7 +28,6 @@ fun SettingsScreen(
     val scheme = MaterialTheme.colorScheme
 
     val nothing = settings.theme == "NOTHING"
-    val accent = if (nothing) Color.White else Color(settings.accentColor)
 
     fun update(change: CalendarSettings.() -> CalendarSettings) {
         scope.launch {
@@ -64,6 +62,22 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(20.dp))
 
+        SettingsHeader("ЯЗЫК")
+
+        SettingsChoice(
+            title = "Язык приложения",
+            selected = settings.language,
+            options = listOf(
+                "SYSTEM" to "Системный",
+                "RUSSIAN" to "Русский",
+                "ENGLISH" to "English",
+                "SPANISH" to "Español",
+                "GERMAN" to "Deutsch"
+            )
+        ) {
+            update { copy(language = it) }
+        }
+
         SettingsHeader("ВНЕШНИЙ ВИД")
 
         SettingsChoice(
@@ -75,12 +89,12 @@ fun SettingsScreen(
                 "DARK" to "Тёмная",
                 "AMOLED" to "AMOLED",
                 "NOTHING" to "Nothing OS"
-            ),
-            onSelect = { update { copy(theme = it) } }
-        )
+            )
+        ) {
+            update { copy(theme = it) }
+        }
 
         if (nothing) {
-            Spacer(Modifier.height(12.dp))
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = Color(0xFF171717)
@@ -149,7 +163,11 @@ fun SettingsScreen(
                         if (settings.accentColor == color) {
                             Text(
                                 "✓",
-                                color = if (color == -1) Color.Black else Color.White
+                                color = if (color == -1) {
+                                    Color.Black
+                                } else {
+                                    Color.White
+                                }
                             )
                         }
                     }
@@ -320,7 +338,10 @@ private fun SettingsHeader(text: String) {
         color = MaterialTheme.colorScheme.primary,
         fontSize = 12.sp,
         letterSpacing = 1.5.sp,
-        modifier = Modifier.padding(top = 24.dp, bottom = 10.dp)
+        modifier = Modifier.padding(
+            top = 24.dp,
+            bottom = 10.dp
+        )
     )
 }
 
@@ -361,6 +382,7 @@ private fun SettingsChoice(
                         selected = selected == option.first,
                         onClick = { onSelect(option.first) }
                     )
+
                     Text(
                         option.second,
                         color = MaterialTheme.colorScheme.onSurface
@@ -393,8 +415,14 @@ private fun SettingsSlider(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(title, color = MaterialTheme.colorScheme.onSurface)
-                Text(valueText, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    title,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    valueText,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
 
             Slider(
@@ -423,9 +451,10 @@ private fun SettingsSwitch(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f)
         )
+
         Switch(
             checked = checked,
             onCheckedChange = onChange
         )
     }
-} 
+}
