@@ -3,6 +3,8 @@ package com.calendar.app
 import android.os.Bundle
 import android.content.Intent
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
@@ -57,6 +59,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class TodoItem(val id: Long, val title: String, val done: Boolean = false)
+
 private enum class CalendarViewMode(val label: String) {
     MONTH("Месяц"), WEEK("Неделя"), DAY("День"), AGENDA("Список")
 }
@@ -86,6 +90,12 @@ fun CalendarApp() {
         ProvideAppStrings(AppLanguage.fromName(settings.language)) {
             val strings = LocalAppStrings.current
             var showSettings by remember { mutableStateOf(false) }
+            var selectedTab by remember { mutableIntStateOf(0) }
+            val taskPreferences = remember(context) { context.getSharedPreferences("calendar_tasks", android.content.Context.MODE_PRIVATE) }
+            val tasks = remember { mutableStateListOf<TodoItem>().apply {
+                try { val array = JSONArray(taskPreferences.getString("items", "[]")); for (i in 0 until array.length()) { val item = array.getJSONObject(i); add(TodoItem(item.optLong("id"), item.optString("title"), item.optBoolean("done"))) } } catch (_: Exception) { }
+            } }
+            fun saveTasks() { val array = JSONArray(); tasks.forEach { task -> array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done)) }; taskPreferences.edit().putString("items", array.toString()).apply() }
             var showAddDialog by remember { mutableStateOf(false) }
             var editingEventId by remember { mutableStateOf<Int?>(null) }
             var showSearch by remember { mutableStateOf(false) }
@@ -118,7 +128,7 @@ fun CalendarApp() {
                     SettingsScreen(
                         settings = settings,
                         repository = settingsRepository,
-                        onBack = { showSettings = false }
+                        onBack = { showSettings = false; selectedTab = 0 }
                     )
                 } else {
                     Scaffold(
@@ -126,12 +136,9 @@ fun CalendarApp() {
                             TopAppBar(
                                 title = {
                                     Column {
-                                        Text(strings.calendar, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            "Планируй своё время",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Text(listOf("Календарь", "Задачи", "Статистика")[selectedTab], fontWeight = FontWeight.Bold)
+                                        Text("Планируй своё время", style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 },
                                 actions = {
@@ -152,8 +159,16 @@ fun CalendarApp() {
                                 }
                             )
                         },
+                        bottomBar = {
+                            NavigationBar {
+                                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = { Text("Календарь") })
+                                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = { Text("Задачи") })
+                                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = { Text("Статистика") })
+                                NavigationBarItem(selected = false, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Настройки") })
+                            }
+                        },
                         floatingActionButton = {
-                            ExtendedFloatingActionButton(
+                            if (selectedTab == 0) ExtendedFloatingActionButton(
                                 onClick = {
                                     editingEventId = null
                                     title = ""
@@ -170,6 +185,13 @@ fun CalendarApp() {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
                         ) {
+                            if (selectedTab == 1) {
+                                TasksTab(tasks, onAdd = { tasks.add(TodoItem(System.currentTimeMillis(), it)); saveTasks() },
+                                    onToggle = { id -> val index = tasks.indexOfFirst { it.id == id }; if (index >= 0) tasks[index] = tasks[index].copy(done = !tasks[index].done); saveTasks() },
+                                    onDelete = { id -> tasks.removeAll { it.id == id }; saveTasks() })
+                            } else if (selectedTab == 2) {
+                                StatisticsTab(events, tasks)
+                            } else {
                             if (showSearch) {
                                 OutlinedTextField(
                                     value = searchQuery,
@@ -347,6 +369,7 @@ fun CalendarApp() {
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -514,6 +537,77 @@ private fun EventCard(
             TextButton(onClick = onEdit) { Text("Изменить") }
             TextButton(onClick = onDuplicate) { Text("Копия") }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, "Удалить") }
+        }
+    }
+}
+
+
+@Composable
+private fun TasksTab(tasks: List<TodoItem>, onAdd: (String) -> Unit, onToggle: (Long) -> Unit, onDelete: (Long) -> Unit) {
+    var draft by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
+        Text("Список дел", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("\${tasks.count { !it.done }} осталось · \${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Новая задача") })
+            Button(enabled = draft.isNotBlank(), onClick = { onAdd(draft.trim()); draft = "" }) { Text("Добавить") }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (tasks.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Задач пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(tasks, key = { it.id }) { task ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = task.done, onCheckedChange = { onToggle(task.id) })
+                        Text(task.title, modifier = Modifier.weight(1f), color = if (task.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        IconButton(onClick = { onDelete(task.id) }) { Icon(Icons.Default.DeleteOutline, "Удалить задачу") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>) {
+    val today = LocalDate.now()
+    val todayCount = events.count { it.date == today }
+    val upcoming = events.count { it.date >= today }
+    val categories = events.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second }
+    Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
+        Text("Статистика", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Сводка по календарю", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Сегодня", todayCount.toString(), Modifier.weight(1f))
+            MetricCard("Предстоит", upcoming.toString(), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Всего событий", events.size.toString(), Modifier.weight(1f))
+            MetricCard("Задачи", "\${tasks.count { it.done }}/\${tasks.size}", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        if (categories.isEmpty()) Text("Добавь события, чтобы увидеть статистику.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else categories.forEach { (category, count) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(category, modifier = Modifier.weight(1f))
+                Text(count.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = { count.toFloat() / events.size.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
