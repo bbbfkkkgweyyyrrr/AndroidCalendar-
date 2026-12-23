@@ -33,7 +33,10 @@ data class CalendarSettings(
     val showEventDescriptions: Boolean = true,
     val showEventCategories: Boolean = true,
     val hidePastEvents: Boolean = false,
-    val defaultView: String = "MONTH"
+    val defaultView: String = "MONTH",
+    val hapticFeedback: Boolean = true,
+    val confirmDelete: Boolean = true,
+    val defaultCategory: String = "Личное"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -58,6 +61,9 @@ class SettingsRepository(private val context: Context) {
         val showEventCategories = booleanPreferencesKey("show_event_categories")
         val hidePastEvents = booleanPreferencesKey("hide_past_events")
         val defaultView = stringPreferencesKey("default_view")
+        val hapticFeedback = booleanPreferencesKey("haptic_feedback")
+        val confirmDelete = booleanPreferencesKey("confirm_delete")
+        val defaultCategory = stringPreferencesKey("default_category")
     }
 
     val settings: Flow<CalendarSettings> =
@@ -82,7 +88,10 @@ class SettingsRepository(private val context: Context) {
                 showEventDescriptions = preferences[Keys.showEventDescriptions] ?: true,
                 showEventCategories = preferences[Keys.showEventCategories] ?: true,
                 hidePastEvents = preferences[Keys.hidePastEvents] ?: false,
-                defaultView = preferences[Keys.defaultView] ?: "MONTH"
+                defaultView = preferences[Keys.defaultView] ?: "MONTH",
+                hapticFeedback = preferences[Keys.hapticFeedback] ?: true,
+                confirmDelete = preferences[Keys.confirmDelete] ?: true,
+                defaultCategory = preferences[Keys.defaultCategory] ?: "Личное"
             )
         }
 
@@ -137,6 +146,9 @@ class SettingsRepository(private val context: Context) {
             preferences[Keys.showEventCategories] = updated.showEventCategories
             preferences[Keys.hidePastEvents] = updated.hidePastEvents
             preferences[Keys.defaultView] = updated.defaultView
+            preferences[Keys.hapticFeedback] = updated.hapticFeedback
+            preferences[Keys.confirmDelete] = updated.confirmDelete
+            preferences[Keys.defaultCategory] = updated.defaultCategory
         }
     }
 
