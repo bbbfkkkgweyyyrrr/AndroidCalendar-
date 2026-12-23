@@ -27,38 +27,38 @@ fun CalendarTheme(
 ) {
     val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
-
-    val dark = when (mode) {
-        CalendarThemeMode.SYSTEM -> systemDark
-        CalendarThemeMode.LIGHT -> false
-        else -> true
-    }
+    val generated = ColorGenerator.generate(seedColor, mode != CalendarThemeMode.LIGHT && (mode != CalendarThemeMode.SYSTEM || systemDark))
 
     val colors = when (mode) {
         CalendarThemeMode.NOTHING -> darkColorScheme(
-            primary = Color.White,
-            onPrimary = Color.Black,
-            primaryContainer = Color(0xFF303030),
+            primary = generated.primary,
+            onPrimary = if (generated.primary luminanceForText()) Color.Black else Color.White,
+            primaryContainer = Color(0xFF292929),
             onPrimaryContainer = Color.White,
-            secondary = Color(0xFFBDBDBD),
+            secondary = generated.secondary,
             onSecondary = Color.Black,
-            tertiary = Color(0xFFE0E0E0),
+            secondaryContainer = Color(0xFF242424),
+            onSecondaryContainer = Color.White,
+            tertiary = generated.tertiary,
+            onTertiary = Color.Black,
             background = Color(0xFF080808),
             onBackground = Color.White,
-            surface = Color(0xFF111111),
+            surface = Color(0xFF101010),
             onSurface = Color.White,
-            surfaceVariant = Color(0xFF242424),
-            onSurfaceVariant = Color(0xFFBDBDBD),
-            outline = Color(0xFF555555)
+            surfaceVariant = Color(0xFF202020),
+            onSurfaceVariant = Color(0xFFCCCCCC),
+            outline = Color(0xFF666666),
+            surfaceContainer = Color(0xFF151515),
+            surfaceContainerLow = Color(0xFF0D0D0D),
+            surfaceContainerHigh = Color(0xFF202020)
         )
-
         CalendarThemeMode.AMOLED -> darkColorScheme(
-            primary = ColorGenerator.generate(seedColor, true).primary,
+            primary = generated.primary,
             onPrimary = Color.Black,
-            primaryContainer = Color(0xFF252525),
+            primaryContainer = generated.primaryContainer,
             onPrimaryContainer = Color.White,
-            secondary = ColorGenerator.generate(seedColor, true).secondary,
-            tertiary = ColorGenerator.generate(seedColor, true).tertiary,
+            secondary = generated.secondary,
+            tertiary = generated.tertiary,
             background = Color.Black,
             onBackground = Color.White,
             surface = Color.Black,
@@ -69,29 +69,11 @@ fun CalendarTheme(
             surfaceContainerLow = Color.Black,
             surfaceContainerHigh = Color(0xFF171717)
         )
-
-        CalendarThemeMode.SYSTEM -> {
-            if (
-                useDynamicColor &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            ) {
-                if (dark) {
-                    dynamicDarkColorScheme(context)
-                } else {
-                    dynamicLightColorScheme(context)
-                }
-            } else {
-                ColorGenerator.generate(seedColor, dark)
-            }
-        }
-
-        CalendarThemeMode.DARK -> {
-            ColorGenerator.generate(seedColor, true)
-        }
-
-        CalendarThemeMode.LIGHT -> {
-            ColorGenerator.generate(seedColor, false)
-        }
+        CalendarThemeMode.SYSTEM -> if (useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else generated
+        CalendarThemeMode.DARK -> generated
+        CalendarThemeMode.LIGHT -> generated
     }
 
     MaterialTheme(
@@ -100,4 +82,11 @@ fun CalendarTheme(
         shapes = Shapes,
         content = content
     )
+}
+
+private fun Color.luminanceForText(): Boolean {
+    val r = red * 0.299f
+    val g = green * 0.587f
+    val b = blue * 0.114f
+    return r + g + b > 0.58f
 }
