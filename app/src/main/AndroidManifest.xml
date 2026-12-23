@@ -4,6 +4,8 @@
     <application
         android:allowBackup="true"
         android:label="Мой календарь"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Calendar"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true">
