@@ -661,7 +661,7 @@ private fun MonthCalendar(
                     }
                     verticalDrag[0] = 0f
                 },
-                onDragCancel = { verticalDrag = 0f },
+                onDragCancel = { verticalDrag[0] = 0f },
                 onVerticalDrag = { change, dragAmount ->
                     verticalDrag[0] += dragAmount
                     change.consume()
