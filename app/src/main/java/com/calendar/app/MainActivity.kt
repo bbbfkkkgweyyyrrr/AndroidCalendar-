@@ -175,6 +175,7 @@ fun CalendarApp() {
                                 events = events,
                                 firstDayOfWeek = settings.firstDayOfWeek,
                                 showWeekends = settings.showWeekends,
+                                locale = AppLanguage.fromName(settings.language).toLocale(),
                                 onSelectDate = { selectedDate = it }
                             )
 
@@ -296,9 +297,9 @@ private fun MonthCalendar(
     events: List<CalendarEvent>,
     firstDayOfWeek: String,
     showWeekends: Boolean,
+    locale: Locale,
     onSelectDate: (LocalDate) -> Unit
 ) {
-    val locale = Locale.getDefault()
     val start = when (firstDayOfWeek) {
         "SUNDAY" -> 7
         "SATURDAY" -> 6
@@ -309,7 +310,14 @@ private fun MonthCalendar(
         java.time.DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, locale)
             .replaceFirstChar { it.uppercase() }
     }
-    val visibleIndexes = if (showWeekends) (0..6).toList() else (0..4).toList()
+    val visibleIndexes = if (showWeekends) {
+        (0..6).toList()
+    } else {
+        (0..6).filter { offset ->
+            val dayOfWeek = ((start - 1 + offset) % 7) + 1
+            dayOfWeek in 1..5
+        }
+    }
     val firstOffset = (month.atDay(1).dayOfWeek.value - start + 7) % 7
     val total = firstOffset + month.lengthOfMonth()
     val rowCount = (total + 6) / 7
