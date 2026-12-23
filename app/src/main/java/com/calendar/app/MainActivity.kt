@@ -12,11 +12,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +42,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Request high refresh rate when the device and system allow it.
+        window.attributes = window.attributes.apply { preferredRefreshRate = 120f }
         setContent { CalendarApp() }
     }
 }
@@ -332,19 +338,36 @@ fun CalendarApp() {
                             Spacer(Modifier.height(10.dp))
 
                             if (viewMode == CalendarViewMode.MONTH) {
-                                MonthCalendar(
-                                    month = month,
-                                    selectedDate = selectedDate,
-                                    events = events,
-                                    firstDayOfWeek = settings.firstDayOfWeek,
-                                    showWeekends = settings.showWeekends,
-                                    gridStyle = settings.gridStyle,
-                                    cardSize = settings.cardSize,
-                                    cardRadius = settings.cardRadius,
-                                    density = settings.density,
-                                    locale = locale,
-                                    onSelectDate = { selectedDate = it; viewMode = CalendarViewMode.DAY }
-                                )
+                                AnimatedContent(
+                                    targetState = month,
+                                    transitionSpec = {
+                                        if (targetState > initialState) {
+                                            slideInVertically { it / 3 } togetherWith slideOutVertically { -it / 3 }
+                                        } else {
+                                            slideInVertically { -it / 3 } togetherWith slideOutVertically { it / 3 }
+                                        }
+                                    },
+                                    label = "vertical_month_transition"
+                                ) { displayedMonth ->
+                                    MonthCalendar(
+                                        month = displayedMonth,
+                                        selectedDate = selectedDate,
+                                        events = events,
+                                        firstDayOfWeek = settings.firstDayOfWeek,
+                                        showWeekends = settings.showWeekends,
+                                        gridStyle = settings.gridStyle,
+                                        cardSize = settings.cardSize,
+                                        cardRadius = settings.cardRadius,
+                                        density = settings.density,
+                                        locale = locale,
+                                        onSelectDate = { selectedDate = it; viewMode = CalendarViewMode.DAY },
+                                        onMonthSwipe = { direction ->
+                                            val nextMonth = month.plusMonths(direction.toLong())
+                                            month = nextMonth
+                                            selectedDate = nextMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(nextMonth.lengthOfMonth()))
+                                        }
+                                    )
+                                }
                             }
 
                             val rangeStart = when (viewMode) {
@@ -377,16 +400,18 @@ fun CalendarApp() {
                 "WEEK" -> filterStart.plusDays(6)
                 else -> rangeEnd
             }
-            val visibleEvents = events.filter { event ->
-                                event.date >= filterStart && event.date <= filterEnd &&
-                                    (!settings.hidePastEvents || event.date >= LocalDate.now()) &&
-                                    (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
-                                        event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
-                            }.let { list ->
-                when (settings.sortEventsBy) {
-                    "TITLE" -> list.sortedBy { it.title.lowercase(locale) }
-                    "CATEGORY" -> list.sortedWith(compareBy<CalendarEvent> { it.category.lowercase(locale) }.thenBy { it.date }.thenBy { it.time })
-                    else -> list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+            val visibleEvents = remember(events, filterStart, filterEnd, settings.hidePastEvents, searchQuery, settings.sortEventsBy, locale) {
+                events.filter { event ->
+                    event.date >= filterStart && event.date <= filterEnd &&
+                        (!settings.hidePastEvents || event.date >= LocalDate.now()) &&
+                        (searchQuery.isBlank() || event.title.contains(searchQuery, true) ||
+                            event.description.contains(searchQuery, true) || event.category.contains(searchQuery, true))
+                }.let { list ->
+                    when (settings.sortEventsBy) {
+                        "TITLE" -> list.sortedBy { it.title.lowercase(locale) }
+                        "CATEGORY" -> list.sortedWith(compareBy<CalendarEvent> { it.category.lowercase(locale) }.thenBy { it.date }.thenBy { it.time })
+                        else -> list.sortedWith(compareBy<CalendarEvent> { it.date }.thenBy { it.time })
+                    }
                 }
             }
 
@@ -597,13 +622,18 @@ private fun MonthCalendar(
     cardRadius: Int,
     density: String,
     locale: Locale,
-    onSelectDate: (LocalDate) -> Unit
+    onSelectDate: (LocalDate) -> Unit,
+    onMonthSwipe: (Int) -> Unit
 ) {
+    var verticalDrag by remember { mutableFloatStateOf(0f) }
     val start = when (firstDayOfWeek) { "SUNDAY" -> 7; "SATURDAY" -> 6; else -> 1 }
-    val labels = (0..6).map { offset ->
-        java.time.DayOfWeek.of(((start - 1 + offset) % 7) + 1)
-            .getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.uppercase() }
+    val labels = remember(firstDayOfWeek, locale) {
+        (0..6).map { offset ->
+            java.time.DayOfWeek.of(((start - 1 + offset) % 7) + 1)
+                .getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.uppercase() }
+        }
     }
+    val eventDates = remember(events) { events.asSequence().map { it.date }.toHashSet() }
     val visibleIndexes = if (showWeekends) (0..6).toList() else (0..6).filter { offset ->
         ((start - 1 + offset) % 7) + 1 in 1..5
     }
@@ -621,7 +651,25 @@ private fun MonthCalendar(
         else -> 1f
     }
     val cellGap = when (density) { "COMPACT" -> 2.dp; "COMFORTABLE" -> 8.dp; else -> 5.dp }
-    Column(verticalArrangement = Arrangement.spacedBy(cellGap)) {
+    Column(
+        modifier = Modifier.pointerInput(month) {
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    when {
+                        verticalDrag > 55f -> onMonthSwipe(-1)
+                        verticalDrag < -55f -> onMonthSwipe(1)
+                    }
+                    verticalDrag = 0f
+                },
+                onDragCancel = { verticalDrag = 0f },
+                onVerticalDrag = { change, dragAmount ->
+                    verticalDrag += dragAmount
+                    change.consume()
+                }
+            )
+        },
+        verticalArrangement = Arrangement.spacedBy(cellGap)
+    ) {
         Row(Modifier.fillMaxWidth()) {
             visibleIndexes.forEach { index ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -653,7 +701,7 @@ private fun MonthCalendar(
                                 Text("$day", color = if (date == selectedDate) MaterialTheme.colorScheme.onPrimary
                                     else MaterialTheme.colorScheme.onSurface,
                                     fontWeight = if (date == LocalDate.now()) FontWeight.Bold else FontWeight.Normal)
-                                if (events.any { it.date == date }) {
+                                if (date in eventDates) {
                                     Box(Modifier.padding(top = 2.dp).size(4.dp).background(
                                         if (date == selectedDate) MaterialTheme.colorScheme.onPrimary
                                         else MaterialTheme.colorScheme.primary, CircleShape))
