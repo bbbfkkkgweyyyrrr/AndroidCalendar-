@@ -343,6 +343,33 @@ fun SettingsScreen(
             label = { Text("Категория по умолчанию") }
         )
 
+        SettingsHeader("ДЕТАЛИ СОБЫТИЙ")
+
+        SettingsSwitch("Показывать время в карточках", settings.showEventTime) {
+            update { copy(showEventTime = it) }
+        }
+        SettingsSwitch("Показывать дату в карточках", settings.showEventDate) {
+            update { copy(showEventDate = it) }
+        }
+        SettingsSwitch("Показывать выполненные задачи", settings.showCompletedTasks) {
+            update { copy(showCompletedTasks = it) }
+        }
+        SettingsChoice(
+            "Сортировка событий",
+            settings.sortEventsBy,
+            listOf("TIME" to "По времени", "TITLE" to "По названию", "CATEGORY" to "По категории")
+        ) {
+            update { copy(sortEventsBy = it) }
+        }
+        OutlinedTextField(
+            value = settings.defaultEventTime,
+            onValueChange = { value -> update { copy(defaultEventTime = value) } },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Время нового события по умолчанию") },
+            supportingText = { Text("Формат ЧЧ:ММ, например 09:30") }
+        )
+
         SettingsHeader("ФОРМАТ ВРЕМЕНИ")
 
         SettingsChoice(
