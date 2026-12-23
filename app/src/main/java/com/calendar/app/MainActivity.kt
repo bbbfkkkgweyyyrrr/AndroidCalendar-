@@ -376,7 +376,7 @@ fun CalendarApp() {
                                         "TITLE" -> "CATEGORY"
                                         else -> "TIME"
                                     }
-                                    settingsScope.launch { settingsRepository.update { copy(sortEventsBy = next) } }
+                                    settingsScope.launch { settingsRepository.update { current -> current.copy(sortEventsBy = next) } }
                                 }) {
                                     Text(when (settings.sortEventsBy) { "TITLE" -> "По названию"; "CATEGORY" -> "По категории"; else -> "По времени" })
                                 }
