@@ -327,6 +327,22 @@ fun SettingsScreen(
             update { copy(defaultView = it) }
         }
 
+        SettingsHeader("ПОВЕДЕНИЕ")
+
+        SettingsSwitch("Тактильный отклик", settings.hapticFeedback) {
+            update { copy(hapticFeedback = it) }
+        }
+        SettingsSwitch("Подтверждать удаление", settings.confirmDelete) {
+            update { copy(confirmDelete = it) }
+        }
+        OutlinedTextField(
+            value = settings.defaultCategory,
+            onValueChange = { value -> update { copy(defaultCategory = value) } },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Категория по умолчанию") }
+        )
+
         SettingsHeader("ФОРМАТ ВРЕМЕНИ")
 
         SettingsChoice(
