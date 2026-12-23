@@ -32,7 +32,7 @@ fun CalendarTheme(
     val colors = when (mode) {
         CalendarThemeMode.NOTHING -> darkColorScheme(
             primary = generated.primary,
-            onPrimary = if (generated.primary luminanceForText()) Color.Black else Color.White,
+            onPrimary = if (generated.primary.luminanceForText()) Color.Black else Color.White,
             primaryContainer = Color(0xFF292929),
             onPrimaryContainer = Color.White,
             secondary = generated.secondary,
