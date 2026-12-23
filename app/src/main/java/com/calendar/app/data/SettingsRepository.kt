@@ -36,7 +36,12 @@ data class CalendarSettings(
     val defaultView: String = "MONTH",
     val hapticFeedback: Boolean = true,
     val confirmDelete: Boolean = true,
-    val defaultCategory: String = "Личное"
+    val defaultCategory: String = "Личное",
+    val showEventTime: Boolean = true,
+    val showEventDate: Boolean = true,
+    val showCompletedTasks: Boolean = true,
+    val sortEventsBy: String = "TIME",
+    val defaultEventTime: String = "12:00"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -64,6 +69,11 @@ class SettingsRepository(private val context: Context) {
         val hapticFeedback = booleanPreferencesKey("haptic_feedback")
         val confirmDelete = booleanPreferencesKey("confirm_delete")
         val defaultCategory = stringPreferencesKey("default_category")
+        val showEventTime = booleanPreferencesKey("show_event_time")
+        val showEventDate = booleanPreferencesKey("show_event_date")
+        val showCompletedTasks = booleanPreferencesKey("show_completed_tasks")
+        val sortEventsBy = stringPreferencesKey("sort_events_by")
+        val defaultEventTime = stringPreferencesKey("default_event_time")
     }
 
     val settings: Flow<CalendarSettings> =
@@ -91,7 +101,12 @@ class SettingsRepository(private val context: Context) {
                 defaultView = preferences[Keys.defaultView] ?: "MONTH",
                 hapticFeedback = preferences[Keys.hapticFeedback] ?: true,
                 confirmDelete = preferences[Keys.confirmDelete] ?: true,
-                defaultCategory = preferences[Keys.defaultCategory] ?: "Личное"
+                defaultCategory = preferences[Keys.defaultCategory] ?: "Личное",
+                showEventTime = preferences[Keys.showEventTime] ?: true,
+                showEventDate = preferences[Keys.showEventDate] ?: true,
+                showCompletedTasks = preferences[Keys.showCompletedTasks] ?: true,
+                sortEventsBy = preferences[Keys.sortEventsBy] ?: "TIME",
+                defaultEventTime = preferences[Keys.defaultEventTime] ?: "12:00"
             )
         }
 
@@ -119,7 +134,15 @@ class SettingsRepository(private val context: Context) {
                 showEventDescriptions = preferences[Keys.showEventDescriptions] ?: true,
                 showEventCategories = preferences[Keys.showEventCategories] ?: true,
                 hidePastEvents = preferences[Keys.hidePastEvents] ?: false,
-                defaultView = preferences[Keys.defaultView] ?: "MONTH"
+                defaultView = preferences[Keys.defaultView] ?: "MONTH",
+                hapticFeedback = preferences[Keys.hapticFeedback] ?: true,
+                confirmDelete = preferences[Keys.confirmDelete] ?: true,
+                defaultCategory = preferences[Keys.defaultCategory] ?: "Личное",
+                showEventTime = preferences[Keys.showEventTime] ?: true,
+                showEventDate = preferences[Keys.showEventDate] ?: true,
+                showCompletedTasks = preferences[Keys.showCompletedTasks] ?: true,
+                sortEventsBy = preferences[Keys.sortEventsBy] ?: "TIME",
+                defaultEventTime = preferences[Keys.defaultEventTime] ?: "12:00"
             )
 
             val updated = transform(current)
@@ -149,6 +172,11 @@ class SettingsRepository(private val context: Context) {
             preferences[Keys.hapticFeedback] = updated.hapticFeedback
             preferences[Keys.confirmDelete] = updated.confirmDelete
             preferences[Keys.defaultCategory] = updated.defaultCategory
+            preferences[Keys.showEventTime] = updated.showEventTime
+            preferences[Keys.showEventDate] = updated.showEventDate
+            preferences[Keys.showCompletedTasks] = updated.showCompletedTasks
+            preferences[Keys.sortEventsBy] = updated.sortEventsBy
+            preferences[Keys.defaultEventTime] = updated.defaultEventTime
         }
     }
 
