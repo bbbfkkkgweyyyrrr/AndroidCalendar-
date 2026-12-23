@@ -20,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -110,7 +112,17 @@ fun CalendarApp() {
             var selectedTab by remember { mutableIntStateOf(0) }
             val taskPreferences = remember(context) { context.getSharedPreferences("calendar_tasks", android.content.Context.MODE_PRIVATE) }
             val tasks = remember { mutableStateListOf<TodoItem>().apply {
-                try { val array = JSONArray(taskPreferences.getString("items", "[]")); for (i in 0 until array.length()) { val item = array.getJSONObject(i); add(TodoItem(item.optLong("id"), item.optString("title"), item.optBoolean("done"))) } } catch (_: Exception) { }
+                val storedTasks = taskPreferences.getString("items", "[]") ?: "[]"
+                try {
+                    val array = JSONArray(storedTasks)
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+                        add(TodoItem(item.optLong("id"), item.optString("title"), item.optBoolean("done")))
+                    }
+                } catch (_: Exception) {
+                    // Preserve damaged data before a later save can replace it.
+                    taskPreferences.edit().putString("items_corrupt_backup", storedTasks).apply()
+                }
             } }
             fun saveTasks() { val array = JSONArray(); tasks.forEach { task -> array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done)) }; taskPreferences.edit().putString("items", array.toString()).apply() }
             var showAddDialog by remember { mutableStateOf(false) }
@@ -276,12 +288,28 @@ fun CalendarApp() {
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(onClick = {
-                                    if (viewMode == CalendarViewMode.DAY) selectedDate = selectedDate.minusDays(1)
-                                    else month = month.minusMonths(1)
+                                    when (viewMode) {
+                                        CalendarViewMode.DAY -> selectedDate = selectedDate.minusDays(1)
+                                        CalendarViewMode.WEEK -> selectedDate = selectedDate.minusWeeks(1)
+                                        CalendarViewMode.MONTH -> {
+                                            month = month.minusMonths(1)
+                                            selectedDate = month.atDay(selectedDate.dayOfMonth.coerceAtMost(month.lengthOfMonth()))
+                                        }
+                                        CalendarViewMode.AGENDA -> selectedDate = selectedDate.minusMonths(1)
+                                    }
+                                    month = YearMonth.from(selectedDate)
                                 }) { Icon(Icons.Default.ChevronLeft, "Назад") }
                                 IconButton(onClick = {
-                                    if (viewMode == CalendarViewMode.DAY) selectedDate = selectedDate.plusDays(1)
-                                    else month = month.plusMonths(1)
+                                    when (viewMode) {
+                                        CalendarViewMode.DAY -> selectedDate = selectedDate.plusDays(1)
+                                        CalendarViewMode.WEEK -> selectedDate = selectedDate.plusWeeks(1)
+                                        CalendarViewMode.MONTH -> {
+                                            month = month.plusMonths(1)
+                                            selectedDate = month.atDay(selectedDate.dayOfMonth.coerceAtMost(month.lengthOfMonth()))
+                                        }
+                                        CalendarViewMode.AGENDA -> selectedDate = selectedDate.plusMonths(1)
+                                    }
+                                    month = YearMonth.from(selectedDate)
                                 }) { Icon(Icons.Default.ChevronRight, "Вперёд") }
                             }
 
@@ -330,13 +358,13 @@ fun CalendarApp() {
                                     selectedDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(first))
                                 }
                                 CalendarViewMode.MONTH -> month.atDay(1)
-                                CalendarViewMode.AGENDA -> LocalDate.now()
+                                CalendarViewMode.AGENDA -> LocalDate.MIN
                             }
                             val rangeEnd = when (viewMode) {
                                 CalendarViewMode.DAY -> selectedDate
                                 CalendarViewMode.WEEK -> rangeStart.plusDays(6)
                                 CalendarViewMode.MONTH -> month.atEndOfMonth()
-                                CalendarViewMode.AGENDA -> LocalDate.now().plusDays(365)
+                                CalendarViewMode.AGENDA -> LocalDate.MAX
                             }
                             val filterStart = when (quickFilter) {
                 "TODAY" -> LocalDate.now()
@@ -815,7 +843,7 @@ private fun StatisticsTab(events: List<CalendarEvent>, tasks: List<TodoItem>, se
     val todayCount = events.count { it.date == today }
     val upcoming = events.count { it.date >= today }
     val categories = events.groupingBy { it.category }.eachCount().toList().sortedByDescending { it.second }
-    Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(top = 16.dp).verticalScroll(rememberScrollState())) {
         Text(translateUiText("Статистика", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(translateUiText("Сводка по календарю", AppLanguage.fromName(settings.language)), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
