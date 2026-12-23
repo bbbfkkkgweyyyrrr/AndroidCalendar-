@@ -186,7 +186,7 @@ fun CalendarApp() {
                                 containerColor = if (settings.navigationStyle == "BAR") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerLow,
                                 tonalElevation = if (settings.navigationStyle == "BAR") 3.dp else 0.dp
                             ) {
-                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Календарь", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
+                                NavigationBarItem(selected = selectedTab == 0 && !showSettings, onClick = { showSettings = false; selectedTab = 0 }, icon = { Icon(Icons.Default.CalendarMonth, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Календарь", AppLanguage.fromName(language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
                                 NavigationBarItem(selected = selectedTab == 1 && !showSettings, onClick = { showSettings = false; selectedTab = 1 }, icon = { Icon(Icons.Default.Event, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Задачи", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
                                 NavigationBarItem(selected = selectedTab == 2 && !showSettings, onClick = { showSettings = false; selectedTab = 2 }, icon = { Icon(Icons.Default.Today, null) }, label = if (navMinimal) null else ({ Text(translateUiText("Статистика", AppLanguage.fromName(settings.language))) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
                                 NavigationBarItem(selected = showSettings, onClick = { showSettings = true }, icon = { Icon(Icons.Default.Settings, null) }, label = if (navMinimal) null else ({ Text(strings.settings) }), colors = NavigationBarItemDefaults.colors(indicatorColor = if (settings.navigationStyle == "PILL") MaterialTheme.colorScheme.secondaryContainer else Color.Transparent))
@@ -216,6 +216,7 @@ fun CalendarApp() {
                             if (selectedTab == 1) {
                                 TasksTab(
                                     tasks = tasks,
+                                    language = settings.language,
                                     showCompleted = settings.showCompletedTasks,
                                     cardRadius = settings.cardRadius,
                                     transparency = settings.transparency,
@@ -420,6 +421,7 @@ fun CalendarApp() {
                                     items(visibleEvents, key = { it.id }) { event ->
                                         EventCard(
                                             event = event,
+                                            language = settings.language,
                                             locale = locale,
                                             timeFormat = settings.timeFormat,
                                             transparency = settings.transparency,
@@ -640,6 +642,7 @@ private fun MonthCalendar(
 @Composable
 private fun EventCard(
     event: CalendarEvent,
+    language: String,
     locale: Locale,
     timeFormat: String,
     transparency: Float,
@@ -689,6 +692,7 @@ private fun EventCard(
 @Composable
 private fun TasksTab(
     tasks: List<TodoItem>,
+    language: String,
     showCompleted: Boolean,
     cardRadius: Int,
     transparency: Float,
@@ -700,7 +704,7 @@ private fun TasksTab(
 ) {
     var draft by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
-        Text(translateUiText("Список дел", AppLanguage.fromName(settings.language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(translateUiText("Список дел", AppLanguage.fromName(language)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("${tasks.count { !it.done }} осталось · ${tasks.count { it.done }} выполнено", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
